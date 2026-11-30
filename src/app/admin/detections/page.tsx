@@ -7,7 +7,8 @@ import { currentMarketRates } from "@/lib/rates";
 import { listingProvider, photoSource } from "@/lib/detect/providers";
 import type { DetectionStatus } from "@/lib/detect/types";
 import { duplicateGroups } from "@/lib/detect/dedupe";
-import { approveAction, dismissAction, fetchPhotosAction, runNowAction } from "./actions";
+import { sheetConfigured, sheetUrl } from "@/lib/sheet";
+import { approveAction, dismissAction, fetchPhotosAction, runNowAction, sheetBackfillAction } from "./actions";
 
 export const maxDuration = 300;
 
@@ -95,6 +96,29 @@ export default async function DetectionsPage({ searchParams }: PageProps<"/admin
         )}
         . A loan officer&apos;s own default rate, if set, takes priority.
       </p>
+      <div className="toolbar" style={{ margin: 0 }}>
+        <p className="muted small" style={{ margin: 0 }}>
+          Google Sheet:{" "}
+          {sheetConfigured() ? (
+            <>
+              <strong>on</strong>. Every new kit from a pull gets a row in{" "}
+              <a href={sheetUrl()!} target="_blank" rel="noreferrer">
+                the listings sheet
+              </a>
+              .
+            </>
+          ) : (
+            <strong>not set up (add GOOGLE_SHEET_ID and GOOGLE_SERVICE_ACCOUNT_JSON)</strong>
+          )}
+        </p>
+        {sheetConfigured() ? (
+          <form action={sheetBackfillAction}>
+            <PendingButton pendingText="Adding…" note="Adds every kit made so far. Kits already in the sheet are skipped.">
+              Add all kits to the sheet
+            </PendingButton>
+          </form>
+        ) : null}
+      </div>
       {run?.errors.length ? (
         <div className="alert alert-error">
           <strong>Errors in the last run</strong>

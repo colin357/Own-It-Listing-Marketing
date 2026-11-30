@@ -333,3 +333,41 @@ export const locks = {
     if ((await redis.get<string>(`lock:${name}`)) === token) await redis.del(`lock:${name}`);
   },
 };
+
+/**
+ * Kit slugs already written to the Google Sheet (src/lib/sheet.ts), so a
+ * listing is never added twice. One Redis hash: a check is one HMGET and
+ * marking a batch is one HSET, whatever the batch size.
+ */
+const SHEET_LOGGED = "sheet-logged";
+
+export const sheetLog = {
+  /** The slugs not written to the sheet yet. */
+  async unlogged(slugs: string[]): Promise<string[]> {
+    if (!slugs.length) return [];
+    if (redis) {
+      const out: string[] = [];
+      for (let i = 0; i < slugs.length; i += 500) {
+        const part = slugs.slice(i, i + 500);
+        const hits = await redis.hmget<Record<string, string | null>>(SHEET_LOGGED, ...part);
+        out.push(...part.filter((s) => !hits?.[s]));
+      }
+      return out;
+    }
+    const done = (await documents.get<Record<string, string>>(SHEET_LOGGED)) ?? {};
+    return slugs.filter((s) => !done[s]);
+  },
+  async mark(slugs: string[]): Promise<void> {
+    if (!slugs.length) return;
+    const at = new Date().toISOString();
+    if (redis) {
+      for (let i = 0; i < slugs.length; i += 500) {
+        await redis.hset(SHEET_LOGGED, Object.fromEntries(slugs.slice(i, i + 500).map((s) => [s, at])));
+      }
+      return;
+    }
+    const done = (await documents.get<Record<string, string>>(SHEET_LOGGED)) ?? {};
+    for (const s of slugs) done[s] = at;
+    await documents.set(SHEET_LOGGED, done);
+  },
+};
