@@ -2,7 +2,7 @@ import Link from "next/link";
 import { loHeadshotSrc } from "@/lib/headshotCrop";
 import { listings, loanOfficers } from "@/lib/store";
 import { accountPath, buildPath } from "@/lib/loLinks";
-import { billingLabel } from "@/lib/plan";
+import { isSelfSignup, signedUpOn } from "@/lib/plan";
 import { siteUrl } from "@/lib/site";
 import { CopyButton } from "@/components/CopyButton";
 
@@ -31,9 +31,10 @@ export default async function LoanOfficersPage() {
               <div className="small muted">
                 {lo.company} · NMLS #{lo.nmls}
               </div>
-              {lo.billing ? (
+              {isSelfSignup(lo) ? (
                 <div className="small">
-                  <strong>Self-signup</strong> · {billingLabel(lo)}
+                  <strong>Self-signup</strong>
+                  {signedUpOn(lo) ? ` · ${signedUpOn(lo)}` : ""}
                 </div>
               ) : null}
               <div className="small muted">

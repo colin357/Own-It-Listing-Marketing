@@ -3,8 +3,9 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { siteUrl } from "@/lib/site";
-import { createCheckout, findByEmail, sendAccountLink, stripeConfigured, type SignupInput } from "@/lib/billing";
-import { isActive } from "@/lib/plan";
+import { createAccount, findByEmail, sendAccountLink, type SignupInput } from "@/lib/accounts";
+import { accountPath } from "@/lib/loLinks";
+import { CONTACT_EMAIL } from "@/lib/plan";
 import { countToday } from "@/lib/store";
 
 export interface SignupState {
@@ -12,7 +13,6 @@ export interface SignupState {
   notice?: string;
   values?: Record<string, string>;
 }
-
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -25,14 +25,18 @@ export async function signupAction(_prev: SignupState, fd: FormData): Promise<Si
   if (!values.company) issues.push("Enter your company.");
   if (!/^\d{3,10}$/.test(values.nmls.replace(/\D/g, ""))) issues.push("Enter your NMLS # (numbers only).");
   if (issues.length) return { issues, values };
-  if (!stripeConfigured()) return { issues: ["Signups open soon. Email us and we'll set you up."], values };
 
   const site = await siteUrl();
-  const existing = (await findByEmail(values.email)).find((lo) => lo.billing && isActive(lo));
+  const [existing] = await findByEmail(values.email);
   if (existing) {
     if ((await countToday(`login:${values.email.toLowerCase()}`)) <= 5) await sendAccountLink(existing, site);
     return { notice: "You already have an account. We just emailed your sign-in link.", values };
   }
+
+  const click = await metaClick();
+  // Signup is free now, so cap how many accounts one connection can make in a day.
+  if (click.ip && (await countToday(`signup-ip:${click.ip}`)) > 10)
+    return { issues: [`Too many signups from here today. Email ${CONTACT_EMAIL} and we'll set you up.`], values };
 
   const input: SignupInput = {
     name: values.name,
@@ -43,17 +47,19 @@ export async function signupAction(_prev: SignupState, fd: FormData): Promise<Si
     nmls: values.nmls.replace(/\D/g, ""),
     companyNmls: values.companyNmls.replace(/\D/g, "") || undefined,
   };
-  let url: string;
+  let path: string | null;
   try {
-    url = await createCheckout(input, site, undefined, undefined, await metaClick());
+    const lo = await createAccount(input, site, click);
+    path = accountPath(lo.slug);
   } catch (err) {
-    console.error("Checkout failed", err);
-    return { issues: ["We couldn't open the payment page. Try again in a minute."], values };
+    console.error("Signup failed", err);
+    return { issues: ["We couldn't create your account. Try again in a minute."], values };
   }
-  redirect(url);
+  if (!path) return { notice: "You're signed up. We just emailed your sign-in link.", values };
+  redirect(`${path}?welcome=1`);
 }
 
-/** Meta ad-click cookies and browser details, so the trial can be credited to the ad that brought them. */
+/** Meta ad-click cookies and browser details, so the signup can be credited to the ad that brought them. */
 async function metaClick() {
   const c = await cookies();
   const h = await headers();

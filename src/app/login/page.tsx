@@ -15,7 +15,7 @@ export default function LoginPage() {
         <p className="lead muted acct-intro">No password needed. We&apos;ll email you a private link to your account.</p>
         <LoginForm />
         <p className="small muted acct-keep">
-          New here? <Link href="/signup">Start a free trial</Link>.
+          New here? <Link href="/signup">Sign up free</Link>.
         </p>
       </main>
       <SiteFooter />

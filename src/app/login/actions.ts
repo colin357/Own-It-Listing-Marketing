@@ -1,6 +1,6 @@
 "use server";
 
-import { findByEmail, sendAccountLink } from "@/lib/billing";
+import { findByEmail, sendAccountLink } from "@/lib/accounts";
 import { countToday } from "@/lib/store";
 import { siteUrl } from "@/lib/site";
 

@@ -218,23 +218,18 @@ Templates include NMLS numbers and Equal Housing Opportunity on every asset, and
 carry a disclaimer. Have your compliance team review the templates and the payment disclaimer
 (`src/lib/format.ts`) before going live; LOs can add state-specific text in their profile.
 
-## Paid self-signup (kits.ownitsocial.com)
+## Free self-signup (kits.ownitsocial.com)
 
-The home page is a public landing page for loan officers. They sign up at `/signup`, add a card in Stripe
-Checkout and get a 7-day free trial, then $150/month (`src/lib/plan.ts`). When the checkout completes, the
-loan officer record is created with a `billing` section and they land on their private account page,
-`/account/<slug>/<token>` (contact details, NMLS, pre-approval link, billing). The welcome email repeats that
-link; `/login` emails it again. Own It adds their headshot, logo, agents and areas (admin and the roster and metros upload), as
-for every other loan officer.
+The home page is a public landing page for loan officers. Listing Kits is free: they sign up at `/signup` (name,
+email, phone, company, NMLS), their loan officer record is created right away (`signedUpAt` set) and they land on
+their private account page, `/account/<slug>/<token>` (contact details, NMLS, pre-approval link, build a kit). The
+welcome email repeats that link and `SIGNUP_NOTIFY_EMAIL` (or `MAIL_FROM`) gets a "new signup" note; `/login`
+emails the link again. Own It adds their headshot, logo, agents and areas (admin and the roster and metros upload),
+as for every other loan officer. One IP can make at most 10 signups a day.
 
-- Loan officers you add yourself have no `billing` section and are never charged.
-- Trialing, active and past-due subscriptions get kits. Once a subscription is canceled or unpaid, their roster
-  rows and areas are skipped in the listing search, they get no LO emails and the kit builder is closed. Kits
-  already sent keep working. "Restart subscription" on the account page opens a new checkout (no second trial).
-- Stripe setup: set `STRIPE_SECRET_KEY`, then add a webhook endpoint at `/api/stripe/webhook` for
-  `checkout.session.completed` and `customer.subscription.created|updated|deleted` and set its secret as
-  `STRIPE_WEBHOOK_SECRET`. Turn on the customer portal (Settings → Billing → Customer portal) so "Manage billing"
-  works. The $150/month price is created on the first checkout (lookup key `listing-kits-monthly-150`).
+- Every loan officer gets kits, emails and the kit builder; there is no billing check.
+- Loan officers who signed up during the old paid plan (Nov 2026) still carry a `billing` section from Stripe.
+  Nothing reads it except to show them as "Self-signup" in admin.
 - Landing page graphics are rendered live from the demo listing in `/data` (`/sample/<name>.png`).
 
 ## Loan officer emails

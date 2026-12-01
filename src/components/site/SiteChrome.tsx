@@ -18,7 +18,7 @@ export function SiteHeader({ right }: { right?: React.ReactNode }) {
                 Sign in
               </Link>
               <Link href="/signup" className="pill">
-                Start free trial
+                Sign up free
               </Link>
             </>
           )}
@@ -38,7 +38,7 @@ export function SiteFooter() {
             <span className="dim">Social</span>
           </p>
           <div className="foot-cols">
-            <Link href="/signup">Start free trial</Link>
+            <Link href="/signup">Sign up free</Link>
             <Link href="/login">Sign in</Link>
             <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
             <Link href="/privacy">Privacy</Link>

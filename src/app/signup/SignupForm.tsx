@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { signupAction, type SignupState } from "./actions";
 import { trackMeta } from "@/components/site/MetaPixel";
 
-export function SignupForm({ trialDays, price }: { trialDays: number; price: number }) {
+export function SignupForm() {
   const [state, action, pending] = useActionState<SignupState, FormData>(signupAction, {});
   const v = state.values ?? {};
   const input = (name: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
@@ -14,7 +14,7 @@ export function SignupForm({ trialDays, price }: { trialDays: number; price: num
     </label>
   );
   return (
-    <form action={action} onSubmit={() => trackMeta("InitiateCheckout")} className="site-form" key={state.values ? JSON.stringify(state.values) : "initial"}>
+    <form action={action} onSubmit={() => trackMeta("Lead")} className="site-form" key={state.values ? JSON.stringify(state.values) : "initial"}>
       {state.issues?.length ? (
         <div className="site-alert" role="alert">
           {state.issues.map((i) => (
@@ -34,13 +34,9 @@ export function SignupForm({ trialDays, price }: { trialDays: number; price: num
       </div>
       <div className="site-form-actions">
         <button className="pill pill-lg" type="submit" disabled={pending}>
-          {pending ? "Opening checkout…" : "Continue to payment"}
+          {pending ? "Setting up your account…" : "Create my account"}
         </button>
       </div>
-      <p className="small muted">
-        Next you add a card on Stripe&apos;s secure checkout. You won&apos;t be charged for {trialDays} days. After that it&apos;s $
-        {price}/month until you cancel, which you can do any time from your account.
-      </p>
     </form>
   );
 }
