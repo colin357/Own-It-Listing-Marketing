@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { listings, loanOfficers } from "@/lib/store";
 import { buildPath, kitEditPath, validAccountToken } from "@/lib/loLinks";
 import { loanOfficerToValues } from "@/lib/formValues";
-import { billingLabel, CONTACT_EMAIL, isActive, PLAN } from "@/lib/plan";
+import { isSelfSignup } from "@/lib/plan";
 import { formatPrice, streetLine } from "@/lib/format";
 import { SiteFooter, SiteHeader } from "@/components/site/SiteChrome";
 import { ProfileForm } from "./AccountForms";
@@ -20,8 +20,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   const [lo, all] = await Promise.all([loanOfficers.get(slug), listings.list()]);
   if (!lo) notFound();
 
-  const active = isActive(lo);
-  const self = !!lo.billing;
+  const self = isSelfSignup(lo);
   const build = buildPath(slug);
   const recent = all.filter((l) => l.loanOfficerSlug === slug).slice(0, 20);
 
@@ -32,22 +31,11 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
         <p className="eyebrow">Your account</p>
         <h1 className="display display-md">Hi {lo.name.split(/\s+/)[0]}</h1>
 
-        {welcome && lo.billing?.status === "trialing" ? (
-          <div className="site-note">
-            You&apos;re in. Your {PLAN.trialDays}-day free trial has started. We also emailed you this page&apos;s link.
-          </div>
+        {welcome ? (
+          <div className="site-note">You&apos;re in. We also emailed you this page&apos;s link.</div>
         ) : null}
 
-        {!active ? (
-          <div className="site-alert">
-            <p>
-              Your subscription isn&apos;t active, so we&apos;ve paused new kits. Kits you already have still work. Restart it
-              below under Plan, or email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
-            </p>
-          </div>
-        ) : null}
-
-        {self && active ? (
+        {self ? (
           <section className="acct-steps">
             <h2 className="site-h2">What happens next</h2>
             <p className="muted">
@@ -58,7 +46,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
           </section>
         ) : null}
 
-        {active && build ? (
+        {build ? (
           <section className="acct-build">
             <div>
               <h2 className="site-h2">Build a kit now</h2>
@@ -98,21 +86,6 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
                 </li>
               ))}
             </ul>
-          </section>
-        ) : null}
-
-        {self ? (
-          <section className="acct-status">
-            <div>
-              <p className="site-label">Plan</p>
-              <p className="acct-plan">
-                Listing Kits · ${PLAN.priceUsd}/month
-              </p>
-              <p className={active ? "small" : "small acct-warn"}>{billingLabel(lo)}</p>
-            </div>
-            <Link className="pill pill-ghost" href={`/account/${slug}/${token}/billing`} prefetch={false}>
-              {active ? "Manage billing" : "Restart subscription"}
-            </Link>
           </section>
         ) : null}
 

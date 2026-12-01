@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 
-/** Browser details captured at signup so Meta can tie the trial back to the ad click. */
+/** Browser details captured at signup so Meta can tie the signup back to the ad click. */
 export interface MetaClick {
   fbp?: string;
   fbc?: string;
@@ -10,7 +10,7 @@ export interface MetaClick {
 }
 
 export interface MetaEvent {
-  name: "StartTrial" | "Subscribe";
+  name: "CompleteRegistration";
   /** Same id for the same event, so Meta counts it once. */
   id: string;
   email?: string;
@@ -26,9 +26,8 @@ const sha = (v: string) => createHash("sha256").update(v).digest("hex");
 export const metaCapiConfigured = () => Boolean(process.env.NEXT_PUBLIC_META_PIXEL_ID && process.env.META_CAPI_TOKEN);
 
 /**
- * Sends a server-side conversion to Meta (Conversions API). Ad blockers and Stripe's
- * checkout page hide the browser pixel at the moment that matters, so trials are
- * reported from the server. Never throws: tracking must not break a signup.
+ * Sends a server-side conversion to Meta (Conversions API). Ad blockers hide the
+ * browser pixel, so signups are reported from the server too. Never throws: tracking must not break a signup.
  */
 export async function sendMetaEvent(e: MetaEvent): Promise<void> {
   if (!metaCapiConfigured()) return;

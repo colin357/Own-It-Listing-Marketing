@@ -6,7 +6,6 @@ import { formatNumber, slugify } from "../format";
 import type { Listing, ListingStatus, LoanOfficer } from "../types";
 import { AUTO_CONFIDENCE, buildMatcher, nameParts, type Match } from "./match";
 import { detectionInputs } from "./roster";
-import { isActive } from "../plan";
 import { listingProvider, lookupPhotos, photoSource } from "./providers";
 import { applyPhotos, processPhotoQueue, queuePhotos } from "./photo-queue";
 import type { Detection, DetectionRun, SourceListing } from "./types";
@@ -188,19 +187,16 @@ export async function runDetection({ days = DEFAULT_DAYS, dryRun = false, origin
   const startedAt = new Date(startMs).toISOString();
   const provider = listingProvider();
   if (!provider) throw new Error("No listings feed configured. Set RENTCAST_API_KEY.");
-  const [allLos, known] = await Promise.all([loanOfficers.list(), detections.list()]);
-  // Self-signup loan officers whose subscription lapsed get no new kits.
-  const los = allLos.filter(isActive);
-  const { roster, metros: allMetros } = await detectionInputs(allLos);
+  const [los, known] = await Promise.all([loanOfficers.list(), detections.list()]);
+  const { roster, metros: allMetros } = await detectionInputs();
   if (!roster.length || !allMetros.length) throw new Error("Upload the agent roster and metros first (Admin → Roster).");
 
   const match = buildMatcher(roster, allMetros);
   const findLo = loFinder(los);
   let metros = allMetros;
   if (loSlug) {
-    const only = allLos.find((x) => x.slug === loSlug);
+    const only = los.find((x) => x.slug === loSlug);
     if (!only) throw new Error("That loan officer wasn't found.");
-    if (!isActive(only)) throw new Error(`${only.name}'s subscription isn't active, so they get no new kits.`);
     metros = allMetros.filter((m) => m.loanOfficers.some((n) => findLo(n)?.slug === loSlug));
     if (!metros.length) throw new Error(`${only.name} has no areas in metros.csv, so there's nothing to pull.`);
   }

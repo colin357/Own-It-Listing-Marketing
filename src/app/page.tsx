@@ -1,19 +1,18 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { PLAN } from "@/lib/plan";
 import { SiteFooter, SiteHeader } from "@/components/site/SiteChrome";
 import "./site.css";
 
 export const metadata: Metadata = {
   title: "Listing Kits for loan officers · Own It Social",
-  description: `Every time one of your agents lists a home, you get a finished, co-branded marketing kit to send them. $${PLAN.priceUsd}/month, ${PLAN.trialDays}-day free trial.`,
+  description: "Every time one of your agents lists a home, you get a finished, co-branded marketing kit to send them. Free.",
 };
 
 const STEPS = [
   {
     title: "Sign up, we set you up",
-    text: "Start your free trial. Our team gets your headshot and logo and loads the agents you work with and the areas you cover.",
+    text: "Sign up free. Our team gets your headshot and logo and loads the agents you work with and the areas you cover.",
   },
   {
     title: "We watch for their listings",
@@ -52,8 +51,8 @@ const FAQ = [
     a: "Nothing technical. They open the link, download what they want and post. They can add their own headshot and pick a seller incentive with one tap.",
   },
   {
-    q: "Can I cancel?",
-    a: `Yes, any time from your account. You won't be charged during the ${PLAN.trialDays}-day trial, and kits you've already sent keep working after you cancel.`,
+    q: "Does it cost anything?",
+    a: "No. Listing Kits is free, with no card and no limit on kits.",
   },
 ];
 
@@ -75,14 +74,14 @@ export default function Home() {
               </p>
               <div className="actions">
                 <Link className="pill pill-lg" href="/signup">
-                  Start {PLAN.trialDays}-day free trial
+                  Sign up free
                 </Link>
                 <a className="textlink" href="#kit">
                   See what&apos;s in a kit
                 </a>
               </div>
               <p className="small muted lp-fine">
-                ${PLAN.priceUsd}/month after your trial. Cancel any time.
+                Free. No card needed.
               </p>
             </div>
             <div className="lp-stack" aria-label="Sample graphics from one listing kit">
@@ -159,28 +158,23 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="lp-price" id="pricing">
+        <section className="lp-price" id="free">
           <div className="wrap lp-price-inner">
             <div>
-              <h2 className="display display-md">One plan</h2>
+              <h2 className="display display-md">Free to use</h2>
               <p className="lead muted">Every listing by every agent on your list, plus any listing you build yourself.</p>
             </div>
             <div className="lp-price-card">
               <p className="site-label">Listing Kits</p>
-              <p className="lp-amount">
-                ${PLAN.priceUsd}
-                <span>/month</span>
-              </p>
+              <p className="lp-amount">Free</p>
               <ul>
-                <li>{PLAN.trialDays}-day free trial</li>
                 <li>Unlimited kits</li>
                 <li>We set up your agents and service area for you</li>
                 <li>New listings checked twice a week, kits emailed to you</li>
                 <li>Build a kit for any listing yourself</li>
-                <li>Cancel any time</li>
               </ul>
               <Link className="pill pill-lg" href="/signup">
-                Start free trial
+                Sign up free
               </Link>
             </div>
           </div>
@@ -207,7 +201,7 @@ export default function Home() {
               <span>they post with.</span>
             </h2>
             <Link className="pill pill-lg pill-white" href="/signup">
-              Start {PLAN.trialDays}-day free trial
+              Sign up free
             </Link>
           </div>
         </section>

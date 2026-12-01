@@ -28,10 +28,6 @@ export default function PrivacyPage() {
             headshot, logo and the agents and areas you work with.
           </li>
           <li>
-            <strong>Billing</strong> is handled by Stripe. We store your Stripe customer and subscription status, never your full card
-            number.
-          </li>
-          <li>
             <strong>Listing information</strong> from public listing sources (address, price, photos, listing agent name, brokerage and
             phone) to build marketing kits.
           </li>
@@ -44,7 +40,7 @@ export default function PrivacyPage() {
         <h2>How we use it</h2>
         <ul>
           <li>To build and email your listing kits and run your account.</li>
-          <li>To bill you and send account and service emails.</li>
+          <li>To send account and service emails.</li>
           <li>To measure and improve our advertising, for example knowing whether a sign-up came from a Facebook or Instagram ad.</li>
           <li>To keep the service secure and to meet legal obligations.</li>
         </ul>
@@ -52,7 +48,7 @@ export default function PrivacyPage() {
 
         <h2>Advertising cookies and the Meta Pixel</h2>
         <p>
-          Our sales pages use the Meta Pixel, and when you start a trial we send Meta a hashed (scrambled) copy of your email and phone so
+          Our sales pages use the Meta Pixel, and when you sign up we send Meta a hashed (scrambled) copy of your email and phone so
           it can tell which ad you came from. Meta may use this to show you ads and measure them, under{" "}
           <a href="https://www.facebook.com/privacy/policy" target="_blank" rel="noreferrer">
             Meta&apos;s privacy policy
@@ -66,20 +62,19 @@ export default function PrivacyPage() {
 
         <h2>Who we share it with</h2>
         <p>
-          Only service providers that help us run Listing Kits: Stripe (payments), Vercel (hosting), Upstash (database), Microsoft (email),
+          Only service providers that help us run Listing Kits: Vercel (hosting), Upstash (database), Microsoft (email),
           our listing and photo data providers, and Meta (advertising measurement). The kits you send are seen by the agents and buyers
           you share them with. We may also share information if the law requires it.
         </p>
 
         <h2>How long we keep it</h2>
         <p>
-          We keep account information while your account is open and for a reasonable time after, as needed for billing records and legal
-          obligations. Ask us to delete your account at any time.
+          We keep account information while your account is open and for a reasonable time after, as needed for legal obligations. Ask us to delete your account at any time.
         </p>
 
         <h2>Your choices</h2>
         <p>
-          You can see, correct or delete your information, or cancel your subscription, by emailing {mail} or from your account page.
+          You can see, correct or delete your information, or close your account, by emailing {mail} or from your account page.
           Depending on where you live, you may have other privacy rights; contact us to use them.
         </p>
 

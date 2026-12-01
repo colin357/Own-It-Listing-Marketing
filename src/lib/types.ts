@@ -68,8 +68,13 @@ export interface LoanOfficer {
   showPayments?: boolean;
   /** When set, materials show an estimated monthly payment. */
   payment?: PaymentSettings;
-  /** Set on loan officers who signed up and pay through Stripe. Absent for clients Own It manages. */
-  billing?: Billing;
+  /** When a loan officer signed up on the website. Absent for clients Own It added. */
+  signedUpAt?: string;
+  /**
+   * Left on loan officers who signed up while Listing Kits was a paid Stripe plan
+   * (Nov 2026). Nothing checks it any more; it only marks them as self-signups.
+   */
+  billing?: LegacyBilling;
   createdAt: string;
   updatedAt: string;
 }
@@ -164,15 +169,10 @@ export interface Listing {
   updatedAt: string;
 }
 
-/** A self-signup loan officer's Stripe subscription, kept in sync by the Stripe webhook. */
-export interface Billing {
-  customerId: string;
+/** What the old Stripe plan saved on a loan officer. Read-only history. */
+export interface LegacyBilling {
+  customerId?: string;
   subscriptionId?: string;
-  /** Stripe subscription status: trialing, active, past_due, canceled, unpaid, incomplete… */
-  status: string;
-  trialEnd?: string;
-  currentPeriodEnd?: string;
-  cancelAtPeriodEnd?: boolean;
-  signedUpAt: string;
-  updatedAt: string;
+  status?: string;
+  signedUpAt?: string;
 }

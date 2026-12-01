@@ -31,7 +31,7 @@ export function buildPath(slug: string): string | null {
 
 /**
  * A loan officer's private account page, /account/<slug>/<token>, where they
- * edit their profile, service area and agents and manage billing. Same
+ * edit their profile and build kits. Same
  * secret as the build link, different purpose string.
  */
 export function accountToken(slug: string): string | null {
