@@ -13,6 +13,7 @@ import { refreshMarketRates } from "../rates";
 import { savedHeadshot } from "../agentHeadshots";
 import { indexListings } from "./mls";
 import { findSameHome, sameHome } from "./dedupe";
+import { logKitsToSheet, type SheetEntry } from "../sheet";
 
 /** Loan officer record for a roster/metro name, matched on first + last name. */
 function loFinder(los: LoanOfficer[]) {
@@ -301,6 +302,8 @@ export async function runDetection({ days = DEFAULT_DAYS, dryRun = false, origin
   const results: Detection[] = [];
   let created = 0;
   let photosAdded = 0;
+  /** New kits for the Google Sheet (src/lib/sheet.ts), written in one go after the loop. */
+  const forSheet: SheetEntry[] = [];
   for (const f of found) {
     const loName = f.match.agent.loanOfficer;
     const lo = findLo(loName);
@@ -328,6 +331,7 @@ export async function runDetection({ days = DEFAULT_DAYS, dryRun = false, origin
           const kit = await createKitFromDetection(det, lo);
           det.listingSlug = kit.slug;
           created++;
+          forSheet.push({ kit, det, lo, foundBy: loSlug ? "One-LO pull" : listing.pull ? "90 days on market" : "New listing" });
           await notify(origin, kit, lo, det);
         } catch (err) {
           det.status = "review";
@@ -360,11 +364,17 @@ export async function runDetection({ days = DEFAULT_DAYS, dryRun = false, origin
           updatedAt: new Date().toISOString(),
         });
         created++;
+        forSheet.push({ kit, det, lo, foundBy: "LO added later" });
         await notify(origin, kit, lo, det);
       } catch (err) {
         errors.push(`${det.listing.address}: ${(err as Error).message}`);
       }
     }
+  }
+
+  if (!dryRun) {
+    const sheet = await logKitsToSheet(forSheet, origin);
+    if (sheet.error) errors.push(sheet.error);
   }
 
   // Photos load in the background (photo-queue.ts): queue every new match, plus
@@ -466,6 +476,7 @@ export async function approveDetection(slug: string, origin: string, loSlug?: st
   await detections.save(saved);
   // Zillow didn't have photos this time: keep looking in the background.
   if (!listing.photos.length && photoSource()) await queuePhotos([saved.slug]);
+  await logKitsToSheet([{ kit, det: saved, lo, foundBy: "Approved in admin" }], origin);
   await notify(origin, kit, lo, saved);
   return saved;
 }

@@ -9,6 +9,7 @@ import { createKitFromDetection } from "./run";
 import { normalizeMls } from "./mls";
 import { queuePhotos } from "./photo-queue";
 import { isNewConstruction } from "./newConstruction";
+import { logKitsToSheet } from "../sheet";
 import type { Detection, RosterAgent, SourceListing } from "./types";
 
 /**
@@ -110,5 +111,6 @@ export async function buildKitForLo(lo: LoanOfficer, source: SourceListing): Pro
     if (!listing.photos.length && photoSource()) await queuePhotos([det.slug]);
   }
 
+  await logKitsToSheet([{ kit, det: { ...det, listingSlug: kit.slug }, lo, foundBy: "Built by LO" }]);
   return kit;
 }

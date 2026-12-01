@@ -6,6 +6,7 @@ import { siteUrl } from "@/lib/site";
 import { approveDetection, backfillPhotos, dismissDetection, runDetection } from "@/lib/detect/run";
 import { parseCsv, parseMetros, parseRoster, saveMetros, saveRoster } from "@/lib/detect/roster";
 import { ValidationError } from "@/lib/validate";
+import { backfillSheet } from "@/lib/sheet";
 
 export async function runNowAction(fd: FormData) {
   const dryRun = fd.get("dryRun") === "1";
@@ -34,6 +35,23 @@ export async function fetchPhotosAction() {
         (r.errors.length ? ` ${r.errors.join(" ")}` : "");
   } catch (err) {
     msg = `Photo lookup failed: ${(err as Error).message}`;
+  }
+  revalidatePath("/admin/detections");
+  redirect(`/admin/detections?msg=${encodeURIComponent(msg)}`);
+}
+
+/** Adds every kit made so far to the Google Sheet; ones already there are skipped. */
+export async function sheetBackfillAction() {
+  let msg: string;
+  try {
+    const r = await backfillSheet(await siteUrl());
+    msg = r.error
+      ? `Couldn't add kits to the Google Sheet: ${r.error}`
+      : r.added
+        ? `Added ${r.added} kit${r.added === 1 ? "" : "s"} to the Google Sheet (${r.total - r.added} were there already).`
+        : `All ${r.total} kits are already in the Google Sheet.`;
+  } catch (err) {
+    msg = `Couldn't add kits to the Google Sheet: ${(err as Error).message}`;
   }
   revalidatePath("/admin/detections");
   redirect(`/admin/detections?msg=${encodeURIComponent(msg)}`);
