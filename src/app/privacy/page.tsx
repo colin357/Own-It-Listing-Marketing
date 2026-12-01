@@ -5,7 +5,7 @@ import "../site.css";
 
 export const metadata: Metadata = { title: "Privacy policy · Listing Kits" };
 
-const UPDATED = "November 10, 2026";
+const UPDATED = "December 1, 2026";
 
 export default function PrivacyPage() {
   const mail = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
