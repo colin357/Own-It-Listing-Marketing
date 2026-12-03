@@ -18,6 +18,18 @@ const SUFFIXES: Record<string, string> = {
 
 /** "6335 Dudley St Unit 6339" → { street: "6335 dudley st", unit: "6339" } (directions shortened, zip appended). */
 export function homeAddress(l: Pick<SourceListing, "address" | "unit" | "zip">): { street: string; unit?: string } {
+  // The admin page and the runs compare thousands of detections pairwise, and
+  // parsing the address each time made /admin/detections time out (Dec 3, 2026).
+  const hit = parsed.get(l);
+  if (hit && hit.address === l.address && hit.unit === l.unit && hit.zip === l.zip) return hit.home;
+  const home = parseHomeAddress(l);
+  parsed.set(l, { address: l.address, unit: l.unit, zip: l.zip, home });
+  return home;
+}
+
+const parsed = new WeakMap<object, { address: string; unit?: string; zip?: string; home: { street: string; unit?: string } }>();
+
+function parseHomeAddress(l: Pick<SourceListing, "address" | "unit" | "zip">): { street: string; unit?: string } {
   const w = streetWords(l.address);
   const cut = w.findIndex((x, i) => i > 0 && UNIT_WORDS.has(x));
   const base = (cut > 0 ? w.slice(0, cut) : w).map((x, i) => (i > 0 ? (SUFFIXES[x] ?? x) : x));
@@ -54,10 +66,28 @@ export function findSameHome(l: SourceListing, pool: Iterable<Detection>): Detec
 export function duplicateGroups(all: Detection[]): Detection[][] {
   const sorted = [...all].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const groups: Detection[][] = [];
+  // Only detections sharing a feed id, MLS # or street can be the same home,
+  // so look up candidate groups by those keys instead of scanning every group.
+  const byKey = new Map<string, Detection[][]>();
+  const keysOf = (l: SourceListing) => [
+    `id:${l.provider}:${l.id}`,
+    ...(l.mlsNumber ? [`mls:${normalizeMls(l.mlsNumber)}`] : []),
+    `st:${homeAddress(l).street}`,
+  ];
   for (const d of sorted) {
-    const g = groups.find((grp) => grp.some((x) => sameHome(x.listing, d.listing)));
+    const keys = keysOf(d.listing);
+    let g: Detection[] | undefined;
+    for (const k of keys) {
+      g = byKey.get(k)?.find((grp) => grp.some((x) => sameHome(x.listing, d.listing)));
+      if (g) break;
+    }
     if (g) g.push(d);
-    else groups.push([d]);
+    else groups.push((g = [d]));
+    for (const k of keys) {
+      const list = byKey.get(k) ?? [];
+      if (!list.includes(g)) list.push(g);
+      byKey.set(k, list);
+    }
   }
   return groups.filter((g) => g.length > 1);
 }
