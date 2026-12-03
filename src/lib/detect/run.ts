@@ -427,9 +427,15 @@ export interface PhotoGap {
 export async function kitsMissingPhotos(maxAgeDays?: number, open?: Detection[]): Promise<PhotoGap[]> {
   const since = maxAgeDays ? Date.now() - maxAgeDays * 86_400_000 : 0;
   const out: PhotoGap[] = [];
-  for (const det of open ?? (await detections.list())) {
-    if (det.status !== "created" || !det.listingSlug || Date.parse(det.createdAt) < since) continue;
-    const kit = await listings.get(det.listingSlug);
+  const wanted = (open ?? (await detections.list())).filter(
+    (det) => det.status === "created" && det.listingSlug && Date.parse(det.createdAt) >= since,
+  );
+  if (!wanted.length) return out;
+  // One chunked read of every kit, not one request per detection: with
+  // thousands of kits the one-by-one reads timed out the admin page (Dec 3, 2026).
+  const kits = new Map((await listings.list()).map((k) => [k.slug, k]));
+  for (const det of wanted) {
+    const kit = kits.get(det.listingSlug!);
     if (kit && !kit.photos.length) out.push({ det, kit });
   }
   return out.sort((a, b) => b.det.createdAt.localeCompare(a.det.createdAt));
