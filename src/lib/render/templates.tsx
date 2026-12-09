@@ -18,6 +18,7 @@ import {
 import { paymentOptions, type PaymentOptions, type ProgramOptions } from "../mortgage";
 import { activeConcession, BUYDOWNS, concessionDisclaimer, concessionSentence, isTemporary } from "../concessions";
 import { headshotKey } from "../headshotCrop";
+import { tr } from "../lang";
 
 /**
  * Satori templates (rendered to PNG by next/og). Satori supports a subset of
@@ -33,7 +34,7 @@ import { headshotKey } from "../headshotCrop";
  */
 
 /** Bump when templates change so cached PNGs/PDFs are re-rendered. */
-export const TEMPLATE_VERSION = "9";
+export const TEMPLATE_VERSION = "10";
 
 /** Cache key for a listing's graphics: changes with the templates, the listing, the rates shown and the LO's headshot crop. */
 export function assetVersion(l: Listing, lo?: Pick<LoanOfficer, "headshotUrl" | "headshotCrop">): string {
@@ -252,7 +253,10 @@ function Compliance({ d, size, color }: { d: RenderData; size: number; color: st
   const credit = c
     ? isTemporary(c.type)
       ? concessionDisclaimer(c)
-      : "Seller concession subject to loan program limits, the purchase contract and lender approval."
+      : tr(
+          "Seller concession subject to loan program limits, the purchase contract and lender approval.",
+          "Concesión del vendedor sujeta a los límites del programa de préstamo, el contrato de compra y la aprobación del prestamista.",
+        )
     : null;
   const text = [complianceLine(d.lo), pay?.disclaimer, credit, d.lo.disclaimer].filter(Boolean).join("  ");
   return <div style={{ display: "flex", ...body(size, color), lineHeight: 1.3 }}>{text}</div>;
@@ -260,9 +264,9 @@ function Compliance({ d, size, color }: { d: RenderData; size: number; color: st
 
 function statItems(l: Listing): [string, string][] {
   const items: [string, string][] = [];
-  if (l.beds != null) items.push([String(l.beds), "Beds"]);
-  if (l.baths != null) items.push([String(l.baths), "Baths"]);
-  if (l.sqft != null) items.push([formatNumber(l.sqft), "Sq Ft"]);
+  if (l.beds != null) items.push([String(l.beds), tr("Beds", l.beds === 1 ? "Habitación" : "Habitaciones")]);
+  if (l.baths != null) items.push([String(l.baths), tr("Baths", l.baths === 1 ? "Baño" : "Baños")]);
+  if (l.sqft != null) items.push([formatNumber(l.sqft), tr("Sq Ft", "Pies²")]);
   return items;
 }
 
@@ -310,7 +314,7 @@ function StatBoxes({ l, size, width }: { l: Listing; size: number; width: number
 
 function openHousePill(d: RenderData, size: number) {
   const oh = formatOpenHouse(d.listing);
-  return oh ? <Pill text={`Open House · ${oh}`} bg={d.accent} color={d.onAccent} size={size} /> : null;
+  return oh ? <Pill text={`${tr("Open House", "Casa Abierta")} · ${oh}`} bg={d.accent} color={d.onAccent} size={size} /> : null;
 }
 
 /**
@@ -346,7 +350,7 @@ function creditPill(d: RenderData, size: number, bg = d.accent, color = d.onAcce
 
 function payLabel(d: RenderData) {
   const pay = paymentInfo(d.listing, d.lo);
-  return pay ? `Est. ${pay.label}` : null;
+  return pay ? `${tr("Est.", "Aprox.")} ${pay.label}` : null;
 }
 
 /* ------------------------------ templates ------------------------------ */
@@ -402,7 +406,9 @@ export function StoryPost(d: RenderData) {
   return (
     <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", background: "#fff" }}>
       <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: 84, background: d.accent }}>
-        <div style={{ display: "flex", ...label(24, d.onAccent) }}>{`${l.status === "featured" || l.status === "new-construction" ? "For sale" : "New"} in ${l.city}, ${l.state}`}</div>
+        <div style={{ display: "flex", ...label(24, d.onAccent) }}>{l.status === "featured" || l.status === "new-construction"
+            ? tr(`For sale in ${l.city}, ${l.state}`, `En venta en ${l.city}, ${l.state}`)
+            : tr(`New in ${l.city}, ${l.state}`, `Nueva en ${l.city}, ${l.state}`)}</div>
       </div>
       <div style={{ display: "flex", position: "relative", height: 960 }}>
         <Photo src={d.photos[0]} style={{ ...fill, width: "100%", height: "100%" }} />
@@ -544,7 +550,7 @@ export function DetailsPost(d: RenderData) {
           ))}
           {formatOpenHouse(l) ? (
             <div style={{ display: "flex", alignItems: "center", paddingLeft: 24, borderLeft: `2px solid ${LINE}` }}>
-              <div style={{ display: "flex", ...label(13, INK) }}>{`Open ${formatOpenHouse(l)}`}</div>
+              <div style={{ display: "flex", ...label(13, INK) }}>{`${tr("Open", "Abierta")} ${formatOpenHouse(l)}`}</div>
             </div>
           ) : null}
         </div>
@@ -566,8 +572,8 @@ export function Flyer(d: RenderData) {
   const p = d.photos;
   const pay = payLabel(d);
   const qrs: { src: string; label: string }[] = [];
-  if (d.listingQr) qrs.push({ src: d.listingQr, label: "View listing" });
-  if (d.applyQr && showsLo(d)) qrs.push({ src: d.applyQr, label: "Get pre-approved" });
+  if (d.listingQr) qrs.push({ src: d.listingQr, label: tr("View listing", "Ver la casa") });
+  if (d.applyQr && showsLo(d)) qrs.push({ src: d.applyQr, label: tr("Get pre-approved", "Preaprobación") });
   const qrSize = qrs.length > 1 ? 130 : 160;
 
   return (
@@ -618,7 +624,7 @@ export function Flyer(d: RenderData) {
             gap: 6,
           }}
         >
-          <div style={{ display: "flex", ...label(16, d.onAccent) }}>Offered at</div>
+          <div style={{ display: "flex", ...label(16, d.onAccent) }}>{tr("Offered at", "Precio")}</div>
           <div style={{ display: "flex", ...head(58, d.onAccent) }}>{formatPrice(l.price)}</div>
           {pay ? <div style={{ display: "flex", ...label(15, d.onAccent) }}>{pay}</div> : null}
           <div style={{ display: "flex", gap: 16, marginTop: "auto" }}>
@@ -674,7 +680,8 @@ export function PaymentsFlyer(d: RenderData) {
   if (!opts) return <div style={{ display: "flex" }} />;
   const lowest = Math.min(...opts.scenarios.map((s) => s.total));
   const hasHoa = opts.scenarios.some((s) => s.hoa > 0);
-  const headSize = fit(`from ${money(lowest)}/mo.*`, 1000, 104);
+  const fromLine = tr(`from ${money(lowest)}/mo.*`, `desde ${money(lowest)}/mes.*`);
+  const headSize = Math.min(fit(fromLine, 1000, 104), fit(tr("Own this home", "Esta casa puede ser suya"), 1000, 104));
 
   return (
     <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", background: "#fff" }}>
@@ -685,16 +692,16 @@ export function PaymentsFlyer(d: RenderData) {
         />
         <div style={{ position: "absolute", left: 60, top: 50, bottom: 44, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <div style={{ display: "flex", ...label(20, "rgba(255,255,255,0.8)") }}>What it costs to own</div>
+            <div style={{ display: "flex", ...label(20, "rgba(255,255,255,0.8)") }}>{tr("What it costs to own", "Lo que cuesta ser dueño")}</div>
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <div style={{ display: "flex", ...head(headSize, "#fff") }}>Own this home</div>
-              <div style={{ display: "flex", ...head(headSize, "#fff") }}>{`from ${money(lowest)}/mo.*`}</div>
+              <div style={{ display: "flex", ...head(headSize, "#fff") }}>{tr("Own this home", "Esta casa puede ser suya")}</div>
+              <div style={{ display: "flex", ...head(headSize, "#fff") }}>{fromLine}</div>
             </div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ display: "flex", ...label(22, "#fff", 900) }}>{`${streetLine(l)} · ${cityLine(l)}`}</div>
             <div style={{ display: "flex", ...label(17, "rgba(255,255,255,0.75)") }}>
-              {[`List price ${formatPrice(l.price)}`, ...statItems(l).map(([v, k]) => `${v} ${k}`)].join("  ·  ")}
+              {[`${tr("List price", "Precio")} ${formatPrice(l.price)}`, ...statItems(l).map(([v, k]) => `${v} ${k}`)].join("  ·  ")}
             </div>
           </div>
         </div>
@@ -704,10 +711,10 @@ export function PaymentsFlyer(d: RenderData) {
       <div style={{ display: "flex", gap: 22, padding: "38px 60px 0" }}>
         {opts.scenarios.map((s) => {
           const rows: [string, number][] = [
-            ["Principal & interest", s.principalInterest],
-            [opts.taxesEstimated ? "Property taxes (est.)" : "Property taxes", s.taxes],
-            [opts.insuranceEstimated ? "Insurance (est.)" : "Homeowners insurance", s.insurance],
-            [`Mortgage insurance (${s.miLabel})`, s.mortgageInsurance],
+            [tr("Principal & interest", "Capital e intereses"), s.principalInterest],
+            [opts.taxesEstimated ? tr("Property taxes (est.)", "Impuestos (est.)") : tr("Property taxes", "Impuestos a la propiedad"), s.taxes],
+            [opts.insuranceEstimated ? tr("Insurance (est.)", "Seguro (est.)") : tr("Homeowners insurance", "Seguro de vivienda"), s.insurance],
+            [`${tr("Mortgage insurance", "Seguro hipotecario")} (${s.miLabel})`, s.mortgageInsurance],
           ];
           if (hasHoa) rows.push(["HOA", s.hoa]);
           const best = s.total === lowest;
@@ -725,20 +732,26 @@ export function PaymentsFlyer(d: RenderData) {
                 <div style={{ display: "flex", ...label(18, best ? d.onAccent : INK, 900) }}>{s.name}</div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", minHeight: 28 }}>
                   <div style={{ display: "flex", ...label(15, best ? d.onAccent : MUTED) }}>{s.detail}</div>
-                  {best ? <Pill text="Lowest payment" bg="#fff" color={INK} size={11} /> : null}
+                  {best ? <Pill text={tr("Lowest payment", "Pago más bajo")} bg="#fff" color={INK} size={11} /> : null}
                 </div>
               </div>
               <div style={{ display: "flex", flexDirection: "column", padding: "24px 24px 26px", gap: 18, flexGrow: 1 }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
                     <div style={{ display: "flex", ...head(64, INK), lineHeight: 1 }}>{money(s.total)}</div>
-                    <div style={{ display: "flex", ...label(16, MUTED) }}>/mo</div>
+                    <div style={{ display: "flex", ...label(16, MUTED) }}>{tr("/mo", "/mes")}</div>
                   </div>
-                  <div style={{ display: "flex", ...body(17, INK, 500) }}>{`${money(s.downPayment)} down payment`}</div>
+                  <div style={{ display: "flex", ...body(17, INK, 500) }}>{tr(`${money(s.downPayment)} down payment`, `${money(s.downPayment)} de pago inicial`)}</div>
                   {s.concession?.schedule.length ? (
-                    <div style={{ display: "flex", ...body(15, INK, 700) }}>{`${money(s.concession.schedule[0].total)}/mo in year 1 with ${s.concession.type} buydown`}</div>
+                    <div style={{ display: "flex", ...body(15, INK, 700) }}>{tr(
+                        `${money(s.concession.schedule[0].total)}/mo in year 1 with ${s.concession.type} buydown`,
+                        `${money(s.concession.schedule[0].total)}/mes el año 1 con reducción ${s.concession.type}`,
+                      )}</div>
                   ) : s.concession?.rateCut ? (
-                    <div style={{ display: "flex", ...body(15, INK, 700) }}>{`Was ${money(s.concession.before.total)}/mo before seller buydown`}</div>
+                    <div style={{ display: "flex", ...body(15, INK, 700) }}>{tr(
+                        `Was ${money(s.concession.before.total)}/mo before seller buydown`,
+                        `Era ${money(s.concession.before.total)}/mes antes de la reducción del vendedor`,
+                      )}</div>
                   ) : null}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column" }}>
@@ -754,9 +767,9 @@ export function PaymentsFlyer(d: RenderData) {
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: "auto" }}>
                   <div style={{ display: "flex", ...label(13, INK) }}>
-                    {`${s.ratePct}% rate${s.aprPct ? ` · ${s.aprPct}% APR` : ""}`}
+                    {`${tr(`${s.ratePct}% rate`, `Tasa ${s.ratePct}%`)}${s.aprPct ? ` · ${s.aprPct}% APR` : ""}`}
                   </div>
-                  <div style={{ display: "flex", ...body(14, MUTED) }}>{`30-yr fixed · ${money(s.loanAmount)} loan`}</div>
+                  <div style={{ display: "flex", ...body(14, MUTED) }}>{tr(`30-yr fixed · ${money(s.loanAmount)} loan`, `Fija a 30 años · préstamo de ${money(s.loanAmount)}`)}</div>
                 </div>
               </div>
             </div>
@@ -764,7 +777,7 @@ export function PaymentsFlyer(d: RenderData) {
         })}
       </div>
 
-      <LoBlock d={d} kicker="Find the right option for you" />
+      <LoBlock d={d} kicker={tr("Find the right option for you", "Encuentre la mejor opción para usted")} />
       <ListedByFooter d={d} disclaimer={opts.disclaimer} />
     </div>
   );
@@ -800,7 +813,7 @@ function FinanceHero({ d, kicker, lines, height, max = 110 }: { d: RenderData; k
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ display: "flex", ...label(22, "#fff", 900) }}>{`${streetLine(l)} · ${cityLine(l)}`}</div>
           <div style={{ display: "flex", ...label(17, "rgba(255,255,255,0.75)") }}>
-            {[`List price ${formatPrice(l.price)}`, ...statItems(l).map(([v, k]) => `${v} ${k}`)].join("  ·  ")}
+            {[`${tr("List price", "Precio")} ${formatPrice(l.price)}`, ...statItems(l).map(([v, k]) => `${v} ${k}`)].join("  ·  ")}
           </div>
         </div>
       </div>
@@ -825,7 +838,7 @@ function LoBlock({ d, kicker }: { d: RenderData; kicker: string }) {
           <div style={{ display: "flex", border: `2px solid ${LINE}`, padding: 8 }}>
             <img src={d.applyQr} style={{ width: 150, height: 150 }} />
           </div>
-          <div style={{ display: "flex", ...label(12, INK) }}>Get pre-approved</div>
+          <div style={{ display: "flex", ...label(12, INK) }}>{tr("Get pre-approved", "Preaprobación")}</div>
         </div>
       ) : null}
     </div>
@@ -839,7 +852,7 @@ function ListedByFooter({ d, disclaimer }: { d: RenderData; disclaimer: string }
     <div style={{ display: "flex", flexDirection: "column", background: PAPER, borderTop: `2px solid ${LINE}`, padding: "18px 60px 20px", gap: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
         {d.agentHeadshot ? <Avatar src={d.agentHeadshot} name={a.name} size={56} ring={LINE} /> : null}
-        <div style={{ display: "flex", ...label(15, INK, 900) }}>{`Listed by ${a.name}`}</div>
+        <div style={{ display: "flex", ...label(15, INK, 900) }}>{`${tr("Listed by", "Listada por")} ${a.name}`}</div>
         <div style={{ display: "flex", ...body(16, MUTED) }}>{[a.brokerage, a.phone].filter(Boolean).join(" · ")}</div>
       </div>
       <div style={{ display: "flex", ...body(11.5, MUTED), lineHeight: 1.35 }}>
@@ -858,20 +871,20 @@ export function WaysToBuyFlyer(d: RenderData) {
   const credit = activeConcession(d.listing) != null;
   return (
     <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", background: "#fff" }}>
-      <FinanceHero d={d} kicker="Financing options" lines={credit ? [`${opts.scenarios.length} ways to buy this home.`] : [`${opts.scenarios.length} ways to buy`, "this home."]}
+      <FinanceHero d={d} kicker={tr("Financing options", "Opciones de financiamiento")} lines={credit ? [tr(`${opts.scenarios.length} ways to buy this home.`, `${opts.scenarios.length} formas de comprar esta casa.`)] : tr(`${opts.scenarios.length} ways to buy|this home.`, `${opts.scenarios.length} formas de comprar|esta casa.`).split("|")}
         height={credit ? 270 : 400}
       />
       <div style={{ display: "flex", height: 8, background: d.accent }} />
       <div style={{ display: "flex", flexWrap: "wrap", gap: 22, padding: "34px 60px 0" }}>
         {opts.scenarios.map((s) => {
           const rows: [string, string][] = [
-            ["Down payment", s.downPayment > 0 ? money(s.downPayment) : "$0"],
-            ["Est. cash to close", money(s.cashToClose)],
-            ["Mortgage insurance", s.mortgageInsurance > 0 ? `${money(s.mortgageInsurance)}/mo` : "None"],
-            ["Typical min. credit score", `${s.minCredit}+`],
+            [tr("Down payment", "Pago inicial"), s.downPayment > 0 ? money(s.downPayment) : "$0"],
+            [tr("Est. cash to close", "Dinero aprox. para el cierre"), money(s.cashToClose)],
+            [tr("Mortgage insurance", "Seguro hipotecario"), s.mortgageInsurance > 0 ? `${money(s.mortgageInsurance)}${tr("/mo", "/mes")}` : tr("None", "Ninguno")],
+            [tr("Typical min. credit score", "Crédito mínimo típico"), `${s.minCredit}+`],
           ];
-          if (s.concession?.schedule.length) rows.splice(2, 0, [`Year 1 with ${s.concession.type} buydown`, `${money(s.concession.schedule[0].total)}/mo`]);
-          else if (s.concession?.toClosing) rows.splice(2, 0, ["Seller credit to closing", `−${money(s.concession.toClosing)}`]);
+          if (s.concession?.schedule.length) rows.splice(2, 0, [tr(`Year 1 with ${s.concession.type} buydown`, `Año 1 con reducción ${s.concession.type}`), `${money(s.concession.schedule[0].total)}${tr("/mo", "/mes")}`]);
+          else if (s.concession?.toClosing) rows.splice(2, 0, [tr("Seller credit to closing", "Crédito del vendedor al cierre"), `−${money(s.concession.toClosing)}`]);
           return (
             <div key={s.id} style={{ display: "flex", flexDirection: "column", width, border: `2px solid ${LINE}` }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: PAPER, padding: "18px 24px" }}>
@@ -882,9 +895,9 @@ export function WaysToBuyFlyer(d: RenderData) {
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
                     <div style={{ display: "flex", ...head(56, INK), lineHeight: 1 }}>{money(s.total)}</div>
-                    <div style={{ display: "flex", ...label(15, MUTED) }}>/mo est.*</div>
+                    <div style={{ display: "flex", ...label(15, MUTED) }}>{tr("/mo est.*", "/mes aprox.*")}</div>
                   </div>
-                  <div style={{ display: "flex", ...label(12, MUTED) }}>{`${s.ratePct}% rate${s.aprPct ? ` · ${s.aprPct}% APR` : ""} · 30-yr fixed`}</div>
+                  <div style={{ display: "flex", ...label(12, MUTED) }}>{`${tr(`${s.ratePct}% rate`, `Tasa ${s.ratePct}%`)}${s.aprPct ? ` · ${s.aprPct}% APR` : ""} · ${tr("30-yr fixed", "fija a 30 años")}`}</div>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column" }}>
                   {rows.map(([name, value]) => (
@@ -899,14 +912,14 @@ export function WaysToBuyFlyer(d: RenderData) {
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, ...body(16, INK, 600) }}>
                   <div style={{ display: "flex", width: 8, height: 8, borderRadius: 8, background: INK }} />
-                  {`Best for: ${s.bestFor.toLowerCase()}`}
+                  {`${tr("Best for", "Ideal para")}: ${s.bestFor.toLowerCase()}`}
                 </div>
               </div>
             </div>
           );
         })}
       </div>
-      <LoBlock d={d} kicker="Not sure which fits? Let's find out" />
+      <LoBlock d={d} kicker={tr("Not sure which fits? Let's find out", "¿No sabe cuál le conviene? Averigüémoslo")} />
       <ListedByFooter d={d} disclaimer={credit ? `${opts.paymentDisclaimer} ${opts.cashNote}` : opts.disclaimer} />
     </div>
   );
@@ -918,15 +931,39 @@ export function QualifyFlyer(d: RenderData) {
   const opts = d.programs;
   if (!opts) return <div style={{ display: "flex" }} />;
   const cols = [380, 190, 160, 195, 230];
-  const headers = ["Program", "Down payment", "Min. credit", "Est. payment*", "Income needed*"];
+  const headers = [
+    tr("Program", "Programa"),
+    tr("Down payment", "Pago inicial"),
+    tr("Min. credit", "Crédito mín."),
+    tr("Est. payment*", "Pago aprox.*"),
+    tr("Income needed*", "Ingreso necesario*"),
+  ];
   const steps: [string, string][] = [
-    ["Get pre-approved", `Know your budget before you tour. Scan the code or call ${d.lo.name.split(" ")[0]}${d.lo.phone ? ` at ${d.lo.phone}` : ""}.`],
-    ["Gather your documents", "Two years of W-2s or tax returns, 30 days of pay stubs, two months of bank statements and a photo ID."],
-    ["Tour the home", `Schedule a showing with ${l.agent.name}${l.agent.phone ? ` at ${l.agent.phone}` : ""}.`],
+    [
+      tr("Get pre-approved", "Preaprobación"),
+      tr(
+        `Know your budget before you tour. Scan the code or call ${d.lo.name.split(" ")[0]}${d.lo.phone ? ` at ${d.lo.phone}` : ""}.`,
+        `Conozca su presupuesto antes de ver casas. Escanee el código o llame a ${d.lo.name.split(" ")[0]}${d.lo.phone ? ` al ${d.lo.phone}` : ""}.`,
+      ),
+    ],
+    [
+      tr("Gather your documents", "Reúna sus documentos"),
+      tr(
+        "Two years of W-2s or tax returns, 30 days of pay stubs, two months of bank statements and a photo ID.",
+        "Dos años de formularios W-2 o declaraciones de impuestos, 30 días de talones de pago, dos meses de estados de cuenta bancarios y una identificación con foto.",
+      ),
+    ],
+    [
+      tr("Tour the home", "Visite la casa"),
+      tr(
+        `Schedule a showing with ${l.agent.name}${l.agent.phone ? ` at ${l.agent.phone}` : ""}.`,
+        `Programe una visita con ${l.agent.name}${l.agent.phone ? ` al ${l.agent.phone}` : ""}.`,
+      ),
+    ],
   ];
   return (
     <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", background: "#fff" }}>
-      <FinanceHero d={d} kicker="Buyer guide" lines={["What it takes", "to buy this home."]} height={activeConcession(l) ? 340 : 400} />
+      <FinanceHero d={d} kicker={tr("Buyer guide", "Guía para compradores")} lines={tr("What it takes|to buy this home.", "Lo que necesita|para comprar esta casa.").split("|")} height={activeConcession(l) ? 340 : 400} />
       <div style={{ display: "flex", height: 8, background: d.accent }} />
       <div style={{ display: "flex", flexDirection: "column", padding: "30px 60px 0", gap: 18 }}>
         <div style={{ display: "flex", flexDirection: "column", border: `2px solid ${LINE}` }}>
@@ -941,8 +978,8 @@ export function QualifyFlyer(d: RenderData) {
             const cells = [
               s.downPayment > 0 ? `${money(s.downPayment)}` : "$0",
               `${s.minCredit}+`,
-              `${money(s.total)}/mo`,
-              `${roughMoney(s.incomeNeeded, 1000)}/yr`,
+              `${money(s.total)}${tr("/mo", "/mes")}`,
+              `${roughMoney(s.incomeNeeded, 1000)}${tr("/yr", "/año")}`,
             ];
             return (
               <div key={s.id} style={{ display: "flex", alignItems: "center", borderTop: `1.5px solid ${LINE}`, padding: "20px 0" }}>
@@ -963,9 +1000,12 @@ export function QualifyFlyer(d: RenderData) {
           })}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 18, background: PAPER, padding: "16px 22px" }}>
-          <div style={{ display: "flex", ...label(14, INK, 900) }}>Other debts?</div>
+          <div style={{ display: "flex", ...label(14, INK, 900) }}>{tr("Other debts?", "¿Otras deudas?")}</div>
           <div style={{ display: "flex", ...body(17, INK) }}>
-            {`Every $500/mo in car, credit card or student loan payments adds about ${roughMoney(opts.incomePer500Debt)}/yr to the income needed.`}
+            {tr(
+              `Every $500/mo in car, credit card or student loan payments adds about ${roughMoney(opts.incomePer500Debt)}/yr to the income needed.`,
+              `Cada $500/mes en pagos de auto, tarjetas de crédito o préstamos estudiantiles suma alrededor de ${roughMoney(opts.incomePer500Debt)}/año al ingreso necesario.`,
+            )}
           </div>
         </div>
         <div style={{ display: "flex", gap: 22, paddingTop: 8 }}>
@@ -980,7 +1020,7 @@ export function QualifyFlyer(d: RenderData) {
           ))}
         </div>
       </div>
-      <LoBlock d={d} kicker="Your lender for this home" />
+      <LoBlock d={d} kicker={tr("Your lender for this home", "Su prestamista para esta casa")} />
       <ListedByFooter d={d} disclaimer={opts.disclaimer} />
     </div>
   );
@@ -994,21 +1034,24 @@ export function BuydownFlyer(d: RenderData) {
   const width = (1275 - 120 - 22) / 2;
   const lines =
     c.type === "closing-costs"
-      ? [`${money(c.amount)} toward`, "closing costs."]
+      ? tr(`${money(c.amount)} toward|closing costs.`, `${money(c.amount)} para|gastos de cierre.`).split("|")
       : c.type === "permanent"
-        ? ["A lower rate", "for 30 years."]
-        : ["Lower payments", `for ${BUYDOWNS[c.type].steps!.length === 1 ? "1 year" : `${BUYDOWNS[c.type].steps!.length} years`}.`];
+        ? tr("A lower rate|for 30 years.", "Una tasa más baja|por 30 años.").split("|")
+        : [
+            tr("Lower payments", "Pagos más bajos"),
+            BUYDOWNS[c.type].steps!.length === 1 ? tr("for 1 year.", "por 1 año.") : tr(`for ${BUYDOWNS[c.type].steps!.length} years.`, `por ${BUYDOWNS[c.type].steps!.length} años.`),
+          ];
   const best = Math.max(...opts.scenarios.map((s) => s.concession?.monthlySavings ?? 0));
   return (
     <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", background: "#fff" }}>
-      <FinanceHero d={d} kicker="Seller incentive" lines={lines} height={c.type === "closing-costs" ? 400 : 360} max={96} />
+      <FinanceHero d={d} kicker={tr("Seller incentive", "Incentivo del vendedor")} lines={lines} height={c.type === "closing-costs" ? 400 : 360} max={96} />
       <div style={{ display: "flex", height: 8, background: d.accent }} />
       <div style={{ display: "flex", alignItems: "center", gap: 40, padding: "30px 60px 0" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4, flexShrink: 0 }}>
-          <div style={{ display: "flex", ...label(14, MUTED) }}>{c.type === "closing-costs" ? "Seller credit" : "Saves up to"}</div>
-          <div style={{ display: "flex", ...head(64, INK), lineHeight: 1 }}>{c.type === "closing-costs" ? money(c.amount) : `${money(best)}/mo`}</div>
+          <div style={{ display: "flex", ...label(14, MUTED) }}>{c.type === "closing-costs" ? tr("Seller credit", "Crédito del vendedor") : tr("Saves up to", "Ahorre hasta")}</div>
+          <div style={{ display: "flex", ...head(64, INK), lineHeight: 1 }}>{c.type === "closing-costs" ? money(c.amount) : `${money(best)}${tr("/mo", "/mes")}`}</div>
         </div>
-        <div style={{ display: "flex", ...body(20, INK) }}>{`${concessionSentence(c)} Here's what it means on each loan.*`}</div>
+        <div style={{ display: "flex", ...body(20, INK) }}>{`${concessionSentence(c)} ${tr("Here's what it means on each loan.*", "Esto es lo que significa en cada préstamo.*")}`}</div>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 22, padding: "26px 60px 0" }}>
         {opts.scenarios.map((s) => {
@@ -1017,23 +1060,23 @@ export function BuydownFlyer(d: RenderData) {
           let big: [string, string];
           let rows: [string, string][];
           if (e.schedule.length) {
-            big = [money(e.schedule[0].total), "/mo in year 1*"];
-            rows = e.schedule.map((y) => [`${y.label} · ${y.ratePct}%`, `${money(y.total)}/mo`]);
+            big = [money(e.schedule[0].total), tr("/mo in year 1*", "/mes el año 1*")];
+            rows = e.schedule.map((y) => [`${y.label} · ${y.ratePct}%`, `${money(y.total)}${tr("/mo", "/mes")}`]);
           } else if (e.rateCut > 0) {
-            big = [money(e.total), "/mo for 30 years*"];
+            big = [money(e.total), tr("/mo for 30 years*", "/mes por 30 años*")];
             rows = [
-              ["Rate", `${e.before.ratePct}% → ${e.ratePct}%`],
-              ["You save", `${money(e.monthlySavings)}/mo`],
+              [tr("Rate", "Tasa"), `${e.before.ratePct}% → ${e.ratePct}%`],
+              [tr("You save", "Usted ahorra"), `${money(e.monthlySavings)}${tr("/mo", "/mes")}`],
             ];
           } else if (e.toClosing > 0) {
-            big = [money(e.cashToClose), "est. cash to close*"];
+            big = [money(e.cashToClose), tr("est. cash to close*", "aprox. para el cierre*")];
             rows = [
-              ["Before the credit", money(e.before.cashToClose)],
-              ["Seller credit", `−${money(e.toClosing)}`],
+              [tr("Before the credit", "Antes del crédito"), money(e.before.cashToClose)],
+              [tr("Seller credit", "Crédito del vendedor"), `−${money(e.toClosing)}`],
             ];
           } else {
-            big = [money(s.total), "/mo*"];
-            rows = [["This incentive", "Not available on this loan"]];
+            big = [money(s.total), tr("/mo*", "/mes*")];
+            rows = [[tr("This incentive", "Este incentivo"), tr("Not available on this loan", "No disponible en este préstamo")]];
           }
           return (
             <div key={s.id} style={{ display: "flex", flexDirection: "column", width, border: `2px solid ${LINE}` }}>
@@ -1048,7 +1091,7 @@ export function BuydownFlyer(d: RenderData) {
                     <div style={{ display: "flex", ...label(14, MUTED) }}>{big[1]}</div>
                   </div>
                   <div style={{ display: "flex", ...label(12, MUTED) }}>
-                    {`Note rate ${e.before.ratePct}%${e.before.aprPct ? ` · ${e.before.aprPct}% APR` : ""}${e.rateCut ? ` · now ${e.ratePct}%${e.aprPct ? ` · ${e.aprPct}% APR` : ""}` : ""}`}
+                    {`${tr("Note rate", "Tasa del pagaré")} ${e.before.ratePct}%${e.before.aprPct ? ` · ${e.before.aprPct}% APR` : ""}${e.rateCut ? ` · ${tr("now", "ahora")} ${e.ratePct}%${e.aprPct ? ` · ${e.aprPct}% APR` : ""}` : ""}`}
                   </div>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column" }}>
@@ -1064,38 +1107,71 @@ export function BuydownFlyer(d: RenderData) {
           );
         })}
       </div>
-      <LoBlock d={d} kicker="Ask how this works for you" />
+      <LoBlock d={d} kicker={tr("Ask how this works for you", "Pregunte cómo le beneficia a usted")} />
       <ListedByFooter d={d} disclaimer={opts.paymentDisclaimer} />
     </div>
   );
 }
 
 /** Plain-language bridge loan disclosure. No rates or terms: those vary by lender and borrower. */
-const BRIDGE_DISCLAIMER =
-  "Bridge loan availability, terms, rates and fees vary by lender and are subject to credit approval, property valuation, available equity and underwriting guidelines. Not all borrowers will qualify. You may carry payments on both homes until your current home sells. This is not a commitment to lend.";
+const bridgeDisclaimer = () =>
+  tr(
+    "Bridge loan availability, terms, rates and fees vary by lender and are subject to credit approval, property valuation, available equity and underwriting guidelines. Not all borrowers will qualify. You may carry payments on both homes until your current home sells. This is not a commitment to lend.",
+    "La disponibilidad, los términos, las tasas y los cargos de los préstamos puente varían según el prestamista y están sujetos a aprobación de crédito, valuación de la propiedad, plusvalía disponible y requisitos de aprobación. No todos los prestatarios califican. Es posible que tenga pagos en ambas casas hasta que se venda su casa actual. Esto no es un compromiso de préstamo.",
+  );
 
 /** 1275×1650 — "Buy before you sell": how a bridge loan lets a current owner buy this home first. No rates or numbers. */
 export function BridgeLoanFlyer(d: RenderData) {
   const loFirst = d.lo.name.split(" ")[0];
   const steps: [string, string][] = [
-    ["Unlock your equity", "A short-term bridge loan taps the equity in the home you own now."],
-    ["Buy this home", "Put it toward your down payment and make an offer that doesn't wait on a sale."],
-    ["Sell on your schedule", "List your current home once you've moved. The bridge loan is paid off when it sells."],
+    [
+      tr("Unlock your equity", "Use su plusvalía"),
+      tr("A short-term bridge loan taps the equity in the home you own now.", "Un préstamo puente a corto plazo usa la plusvalía de la casa que ya tiene."),
+    ],
+    [
+      tr("Buy this home", "Compre esta casa"),
+      tr(
+        "Put it toward your down payment and make an offer that doesn't wait on a sale.",
+        "Úsela para su pago inicial y haga una oferta que no depende de vender primero.",
+      ),
+    ],
+    [
+      tr("Sell on your schedule", "Venda a su ritmo"),
+      tr(
+        "List your current home once you've moved. The bridge loan is paid off when it sells.",
+        "Ponga su casa actual a la venta cuando ya se haya mudado. El préstamo puente se paga cuando se vende.",
+      ),
+    ],
   ];
   const compare: [string, string, string][] = [
-    ["Your offer", "Depends on selling your home first", "Can offer without a home-sale contingency"],
-    ["Moving", "Often two moves and a short-term rental", "One move, straight into this home"],
-    ["Down payment", "Waits on your sale proceeds", "Your equity works for you now"],
-    ["Selling", "On the buyer's timeline", "On your timeline, after you're settled"],
+    [
+      tr("Your offer", "Su oferta"),
+      tr("Depends on selling your home first", "Depende de vender su casa primero"),
+      tr("Can offer without a home-sale contingency", "Puede ofertar sin depender de la venta de su casa"),
+    ],
+    [
+      tr("Moving", "Mudanza"),
+      tr("Often two moves and a short-term rental", "A menudo dos mudanzas y una renta temporal"),
+      tr("One move, straight into this home", "Una sola mudanza, directo a esta casa"),
+    ],
+    [tr("Down payment", "Pago inicial"), tr("Waits on your sale proceeds", "Espera el dinero de su venta"), tr("Your equity works for you now", "Su plusvalía trabaja para usted ya")],
+    [
+      tr("Selling", "Venta"),
+      tr("On the buyer's timeline", "Al ritmo del comprador"),
+      tr("On your timeline, after you're settled", "A su ritmo, ya instalado en su nueva casa"),
+    ],
   ];
   const col = [220, 425, 506];
   return (
     <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", background: "#fff" }}>
-      <FinanceHero d={d} kicker="Buy before you sell" lines={["Buy this home", "before you sell."]} height={440} />
+      <FinanceHero d={d} kicker={tr("Buy before you sell", "Compre antes de vender")} lines={tr("Buy this home|before you sell.", "Compre esta casa|antes de vender.").split("|")} height={440} />
       <div style={{ display: "flex", height: 8, background: d.accent }} />
       <div style={{ display: "flex", flexDirection: "column", padding: "36px 60px 0", gap: 34 }}>
         <div style={{ display: "flex", ...body(22, INK) }}>
-          Already own a home? A bridge loan lets you use the equity you've built toward this one, so you don't have to sell first.*
+          {tr(
+            "Already own a home? A bridge loan lets you use the equity you've built toward this one, so you don't have to sell first.*",
+            "¿Ya tiene casa? Un préstamo puente le permite usar la plusvalía que ha acumulado para comprar esta, sin tener que vender primero.*",
+          )}
         </div>
         <div style={{ display: "flex", gap: 22 }}>
           {steps.map(([title, text], i) => (
@@ -1110,7 +1186,7 @@ export function BridgeLoanFlyer(d: RenderData) {
         </div>
         <div style={{ display: "flex", flexDirection: "column", border: `2px solid ${LINE}` }}>
           <div style={{ display: "flex", background: PAPER, padding: "14px 0" }}>
-            {["", "Selling first", "With a bridge loan"].map((h, i) => (
+            {["", tr("Selling first", "Vender primero"), tr("With a bridge loan", "Con préstamo puente")].map((h, i) => (
               <div key={i} style={{ display: "flex", width: col[i], paddingLeft: 22, ...label(14, i === 2 ? INK : MUTED, i === 2 ? 900 : 700) }}>
                 {h}
               </div>
@@ -1128,14 +1204,17 @@ export function BridgeLoanFlyer(d: RenderData) {
           ))}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 18, background: PAPER, padding: "16px 22px" }}>
-          <div style={{ display: "flex", ...label(14, INK, 900), flexShrink: 0 }}>Good to know</div>
+          <div style={{ display: "flex", ...label(14, INK, 900), flexShrink: 0 }}>{tr("Good to know", "Tenga en cuenta")}</div>
           <div style={{ display: "flex", ...body(17, INK) }}>
-            {`Bridge loans are short-term, and approval depends on your equity, credit and income. ${loFirst} can walk you through the costs and what you'd pay while you sell.`}
+            {tr(
+              `Bridge loans are short-term, and approval depends on your equity, credit and income. ${loFirst} can walk you through the costs and what you'd pay while you sell.`,
+              `Los préstamos puente son a corto plazo, y la aprobación depende de su plusvalía, crédito e ingresos. ${loFirst} le puede explicar los costos y lo que pagaría mientras vende.`,
+            )}
           </div>
         </div>
       </div>
-      <LoBlock d={d} kicker="See how much of your equity you could use" />
-      <ListedByFooter d={d} disclaimer={BRIDGE_DISCLAIMER} />
+      <LoBlock d={d} kicker={tr("See how much of your equity you could use", "Vea cuánto de su plusvalía podría usar")} />
+      <ListedByFooter d={d} disclaimer={bridgeDisclaimer()} />
     </div>
   );
 }

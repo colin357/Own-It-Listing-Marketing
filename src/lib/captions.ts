@@ -9,6 +9,7 @@ import {
   streetLine,
 } from "./format";
 import { activeConcession, concessionSentence } from "./concessions";
+import { isEs } from "./lang";
 
 export interface Caption {
   id: string;
@@ -84,6 +85,7 @@ function creditLine(l: Listing): string | null {
 
 /** `link` is where buyers see the home: the buyer page, or the MLS / Zillow link. */
 export function buildCaptions(l: Listing, lo: LoanOfficer, link = l.listingUrl): Caption[] {
+  if (isEs()) return buildCaptionsEs(l, lo, link);
   const headline = HEADLINES[l.status];
   const stats = statsLine(l, " | ");
   const oh = formatOpenHouse(l);
@@ -154,5 +156,145 @@ export function buildCaptions(l: Listing, lo: LoanOfficer, link = l.listingUrl):
     { id: "facebook", label: "Facebook", text: facebook },
     { id: "linkedin", label: "LinkedIn", text: linkedin },
     { id: "text", label: "Text message", text },
+  ].map((c) => ({ ...c, text: c.text.replace(/\n{3,}/g, "\n\n").trim() }));
+}
+
+/* ------------------------------- Spanish ------------------------------- */
+
+const HEADLINES_ES: Record<Listing["status"], string> = {
+  "coming-soon": "🔜 PRÓXIMAMENTE",
+  "just-listed": "🏡 RECIÉN LISTADA",
+  featured: "🏡 CASA DESTACADA",
+  "new-construction": "🏗️ NUEVA CONSTRUCCIÓN",
+  "open-house": "🚪 CASA ABIERTA",
+  "price-improved": "📉 NUEVO PRECIO",
+  "under-contract": "✍️ BAJO CONTRATO",
+  "just-sold": "🎉 RECIÉN VENDIDA",
+};
+
+const STATUS_TAGS_ES: Record<Listing["status"], string> = {
+  "coming-soon": "#Proximamente",
+  "just-listed": "#RecienListada",
+  featured: "#CasaDestacada",
+  "new-construction": "#NuevaConstruccion",
+  "open-house": "#CasaAbierta",
+  "price-improved": "#NuevoPrecio",
+  "under-contract": "#BajoContrato",
+  "just-sold": "#Vendida",
+};
+
+function hashtagsEs(l: Listing): string {
+  const city = l.city.replace(/[^a-zA-Z]/g, "");
+  const tags = [
+    `#BienesRaices${city}`,
+    `#Casas${city}`,
+    STATUS_TAGS_ES[l.status],
+    "#CasaEnVenta",
+    "#BienesRaices",
+    "#CasaPropia",
+    "#ComprarCasa",
+    // English tags still reach bilingual buyers searching in English.
+    `#${city}RealEstate`,
+  ];
+  if (l.status === "just-sold") tags.splice(3, 1, "#DiaDeCierre");
+  return [...new Set(tags)].join(" ");
+}
+
+function callToActionEs(l: Listing): string {
+  const agentContact = l.agent.phone ?? "";
+  switch (l.status) {
+    case "just-sold":
+      return `¿Está pensando en comprar o vender? ¡Hablemos! ${agentContact}`.trim();
+    case "under-contract":
+      return `Vienen más casas como esta. Escríbame para ser de los primeros en verlas. ${agentContact}`.trim();
+    default:
+      return l.agent.phone
+        ? `📲 Envíeme un mensaje o llame al ${l.agent.phone} para agendar una visita privada.`
+        : "📲 Envíeme un mensaje o llámeme para agendar una visita privada.";
+  }
+}
+
+function financingLineEs(l: Listing, lo: LoanOfficer): string | null {
+  if (l.status === "just-sold") return null;
+  const pay = paymentInfo(l, lo);
+  const who = `${lo.name}${lo.company ? ` de ${lo.company}` : ""}`;
+  return pay
+    ? `💰 Pago estimado: ${pay.label}. ¿Preguntas sobre el financiamiento? ${who} (NMLS #${lo.nmls}) le ayuda a obtener su preaprobación rápido.`
+    : `💰 ¿Preguntas sobre el financiamiento? ${who} (NMLS #${lo.nmls}) le ayuda a obtener su preaprobación rápido.`;
+}
+
+function buildCaptionsEs(l: Listing, lo: LoanOfficer, link = l.listingUrl): Caption[] {
+  const headline = HEADLINES_ES[l.status];
+  const stats = statsLine(l, " | ");
+  const oh = formatOpenHouse(l);
+  const fin = financingLineEs(l, lo);
+  const highlights = l.highlights.slice(0, 4).map((h) => `✔️ ${h}`).join("\n");
+  const pay = paymentInfo(l, lo);
+  const c = activeConcession(l);
+  const credit = c ? `🎁 ${concessionSentence(c)} ¡Pregúnteme cómo funciona!` : null;
+  const plain = headline.replace(/^\S+\s/, "");
+
+  const instagram = [
+    `${headline} 📍 ${streetLine(l)}, ${l.city}`,
+    "",
+    `${formatPrice(l.price)}${stats ? ` | ${stats}` : ""}`,
+    oh ? `\n🗓️ ${oh}` : null,
+    highlights ? `\n${highlights}` : null,
+    credit ? `\n${credit}` : null,
+    "",
+    callToActionEs(l),
+    fin ? `\n${fin}` : null,
+    pay ? `\n${pay.disclaimer}` : null,
+    "",
+    hashtagsEs(l),
+  ]
+    .filter((x) => x != null)
+    .join("\n");
+
+  // The listing description comes from the MLS in English, so the Spanish post uses its own line.
+  const facebook = [
+    `${headline}: ${fullAddress(l)}`,
+    "",
+    `No se pierda esta casa${stats ? ` de ${stats.toLowerCase()}` : ""} en ${l.city}, a un precio de ${formatPrice(l.price)}.`,
+    oh ? `\nLo esperamos en la casa abierta el ${oh}.` : null,
+    highlights ? `\n${highlights}` : null,
+    credit ? `\n${credit}` : null,
+    link ? `\nTodos los detalles y fotos: ${link}` : null,
+    "",
+    callToActionEs(l),
+    fin ? `\n${fin}` : null,
+    pay ? `\n${pay.disclaimer}` : null,
+  ]
+    .filter((x) => x != null)
+    .join("\n");
+
+  const linkedin = [
+    `${plain.charAt(0) + plain.slice(1).toLowerCase()} en ${l.city}: ${streetLine(l)}`,
+    "",
+    `${formatPrice(l.price)}${stats ? ` · ${stats}` : ""}`,
+    "",
+    l.status === "just-sold"
+      ? `Orgulloso de haber logrado esta venta junto con ${lo.name} de ${lo.company}. Si usted o alguien que conoce está pensando en mudarse, con gusto le ayudo.`
+      : `Orgulloso de trabajar con ${lo.name} de ${lo.company} en el financiamiento de esta propiedad. Si conoce a alguien que busca casa en ${l.city}, le agradezco la recomendación.`,
+    link ? `\n${link}` : null,
+  ]
+    .filter((x) => x != null)
+    .join("\n");
+
+  const text = [
+    `${plain.charAt(0) + plain.slice(1).toLowerCase()}: ${streetLine(l)}, ${cityLine(l)}, ${formatPrice(l.price)}${stats ? ` (${stats})` : ""}.`,
+    oh ? `Casa abierta el ${oh}.` : null,
+    c ? concessionSentence(c) : null,
+    link ? `Detalles: ${link}` : null,
+    l.status !== "just-sold" ? "¿Le gustaría verla? ¡Contésteme y le agendo una visita!" : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return [
+    { id: "instagram", label: "Instagram", text: instagram },
+    { id: "facebook", label: "Facebook", text: facebook },
+    { id: "linkedin", label: "LinkedIn", text: linkedin },
+    { id: "text", label: "Mensaje de texto", text },
   ].map((c) => ({ ...c, text: c.text.replace(/\n{3,}/g, "\n\n").trim() }));
 }

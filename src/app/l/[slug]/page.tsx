@@ -28,10 +28,33 @@ import { activeConcession, concessionTag, isLuxury } from "@/lib/concessions";
 import { ConcessionCalculator } from "@/components/ConcessionCalculator";
 import { GraphicsTabs } from "@/components/GraphicsTabs";
 import { buyerPagePath, siteUrl } from "@/lib/site";
+import { parseLang, withLang, type Lang } from "@/lib/lang";
 
-function assetUrl(slug: string, file: string, version: string, download = false) {
+function assetUrl(slug: string, file: string, version: string, download = false, lang: Lang = "en") {
   const v = encodeURIComponent(version);
-  return `/l/${slug}/assets/${file}?v=${v}${download ? "&download=1" : ""}`;
+  return `/l/${slug}/assets/${file}?v=${v}${download ? "&download=1" : ""}${lang === "es" ? "&lang=es" : ""}`;
+}
+
+/** The whole-kit ZIP, in the kit's language. */
+function downloadUrl(slug: string, lang: Lang) {
+  return `/l/${slug}/download${lang === "es" ? "?lang=es" : ""}`;
+}
+
+/**
+ * Small English / Español switch for the kit's graphics, captions and emails.
+ * A plain link (?lang=es) so it works without JavaScript and the choice is in the URL.
+ */
+function LangToggle({ lang }: { lang: Lang }) {
+  return (
+    <div className="lang-toggle" role="group" aria-label="Kit language">
+      <a href="?" className={lang === "en" ? "on" : undefined} aria-current={lang === "en" ? "true" : undefined} lang="en">
+        EN
+      </a>
+      <a href="?lang=es" className={lang === "es" ? "on" : undefined} aria-current={lang === "es" ? "true" : undefined} lang="es" title="Español">
+        ES
+      </a>
+    </div>
+  );
 }
 
 export async function generateMetadata({ params }: PageProps<"/l/[slug]">): Promise<Metadata> {
@@ -57,15 +80,17 @@ function splitName(name: string): [string, string] {
   return i < 0 ? [name, ""] : [name.slice(0, i), name.slice(i + 1)];
 }
 
-export default async function ListingKitPage({ params }: PageProps<"/l/[slug]">) {
+export default async function ListingKitPage({ params, searchParams }: PageProps<"/l/[slug]">) {
   const { slug } = await params;
+  const lang = parseLang((await searchParams).lang);
   const kit = await getKit(slug);
   if (!kit) notFound();
   const { listing: l, lo } = kit;
   const { accent, onAccent } = brandColors(lo);
   const buyerUrl = (await siteUrl()) + buyerPagePath(l.slug);
-  const captions = buildCaptions(l, lo, buyerUrl);
-  const emails = buildEmails(l, lo, buyerUrl);
+  // Captions and emails follow the language toggle; the page itself stays in English for the agent.
+  const captions = withLang(lang, () => buildCaptions(l, lo, buyerUrl));
+  const emails = withLang(lang, () => buildEmails(l, lo, buyerUrl));
   const pay = paymentInfo(l, lo);
   const oh = formatOpenHouse(l);
   const v = assetVersion(l, lo);
@@ -91,10 +116,10 @@ export default async function ListingKitPage({ params }: PageProps<"/l/[slug]">)
     const file = `${name}.png`;
     return (
       <article key={name} className={`card card-${name}`} style={{ "--ratio": a.width / a.height } as CSSProperties}>
-        <a href={assetUrl(l.slug, file, v)} target="_blank" rel="noreferrer" className="card-img">
+        <a href={assetUrl(l.slug, file, v, false, lang)} target="_blank" rel="noreferrer" className="card-img">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={assetUrl(l.slug, file, v)}
+            src={assetUrl(l.slug, file, v, false, lang)}
             alt={`${a.label} for ${streetLine(l)}`}
             width={a.width}
             height={a.height}
@@ -106,14 +131,14 @@ export default async function ListingKitPage({ params }: PageProps<"/l/[slug]">)
           <p className="card-use">{a.use}</p>
           <div className="card-links">
             {isPrintAsset(name) ? (
-              <a className="textlink" href={assetUrl(l.slug, `${name}.pdf`, v, true)}>
+              <a className="textlink" href={assetUrl(l.slug, `${name}.pdf`, v, true, lang)}>
                 PDF
               </a>
             ) : null}
-            <a className="textlink" href={assetUrl(l.slug, file, v, true)}>
+            <a className="textlink" href={assetUrl(l.slug, file, v, true, lang)}>
               PNG
             </a>
-            <ShareButton url={assetUrl(l.slug, file, v)} filename={`${l.slug}-${file}`} text={captions[0].text} />
+            <ShareButton url={assetUrl(l.slug, file, v, false, lang)} filename={`${l.slug}-${name}${lang === "es" ? "-es" : ""}.png`} text={captions[0].text} />
           </div>
         </div>
       </article>
@@ -145,7 +170,8 @@ export default async function ListingKitPage({ params }: PageProps<"/l/[slug]">)
             <span className="wordmark">{lo.company}</span>
           )}
           <nav className="nav-links">{navLinks}</nav>
-          <a className="pill" href={`/l/${l.slug}/download`}>
+          <LangToggle lang={lang} />
+          <a className="pill" href={downloadUrl(l.slug, lang)}>
             Download all
           </a>
         </div>
@@ -190,10 +216,10 @@ export default async function ListingKitPage({ params }: PageProps<"/l/[slug]">)
           </p>
           {oh ? <p className="hero-oh">Open house · {oh}</p> : null}
           <div className="actions">
-            <a className="pill pill-lg" href={`/l/${l.slug}/download`}>
+            <a className="pill pill-lg" href={downloadUrl(l.slug, lang)}>
               Download everything
             </a>
-            <a className="textlink" href={assetUrl(l.slug, "flyer.pdf", v, true)}>
+            <a className="textlink" href={assetUrl(l.slug, "flyer.pdf", v, true, lang)}>
               Flyer PDF
             </a>
           </div>
@@ -283,7 +309,7 @@ export default async function ListingKitPage({ params }: PageProps<"/l/[slug]">)
             </h2>
             <div>
               <p className="lead">Tap a graphic to see it full size.</p>
-              <a className="pill" href={`/l/${l.slug}/download`}>
+              <a className="pill" href={downloadUrl(l.slug, lang)}>
                 Download all (.zip)
               </a>
             </div>
@@ -445,7 +471,7 @@ export default async function ListingKitPage({ params }: PageProps<"/l/[slug]">)
               <a href="#graphics">Graphics</a>
               <a href="#captions">Captions</a>
               <a href="#emails">Emails</a>
-              <a href={`/l/${l.slug}/download`}>Download all</a>
+              <a href={downloadUrl(l.slug, lang)}>Download all</a>
               {lo.applyUrl ? (
                 <a href={lo.applyUrl} target="_blank" rel="noreferrer">
                   Get pre-approved

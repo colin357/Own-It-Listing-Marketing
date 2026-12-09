@@ -5,6 +5,7 @@ import { graphicColors } from "../format";
 import { paymentOptions, programOptions } from "../mortgage";
 import { inlineHeadshot, inlineImage, loadFonts, qrDataUrl } from "./resources";
 import { ASSETS, type AssetName, type RenderData } from "./templates";
+import { withLang, type Lang } from "../lang";
 
 async function buildRenderData(
   listing: Listing,
@@ -41,24 +42,33 @@ async function buildRenderData(
 /**
  * Render several assets for one listing, sharing fetched photos/fonts.
  * The flyer's "View listing" QR opens `listingLink` (the buyer page), else the MLS / Zillow link.
+ * `lang` "es" renders the Spanish wording (see lang.ts).
  */
-export async function renderAssets(
+export function renderAssets(
   listing: Listing,
   lo: LoanOfficer,
   names: AssetName[],
   listingLink = listing.listingUrl,
   headers?: Record<string, string>,
-): Promise<ImageResponse[] & { photosFailed: boolean }> {
-  const [data, fonts] = await Promise.all([buildRenderData(listing, lo, listingLink), loadFonts()]);
-  const images = names.map((name) => {
-    const a = ASSETS[name];
-    return new ImageResponse(a.render(data), { width: a.width, height: a.height, fonts, headers });
+  lang: Lang = "en",
+): Promise<Response[] & { photosFailed: boolean }> {
+  return withLang(lang, async () => {
+    const [data, fonts] = await Promise.all([buildRenderData(listing, lo, listingLink), loadFonts()]);
+    const images = names.map((name) => {
+      const a = ASSETS[name];
+      return new ImageResponse(a.render(data), { width: a.width, height: a.height, fonts, headers });
+    });
+    // Read each image to the end here, inside withLang, so the whole render
+    // (which runs lazily as the body is read) sees the language.
+    const done = await Promise.all(
+      images.map(async (img) => new Response(await img.arrayBuffer(), { status: img.status, headers: img.headers })),
+    );
+    // The listing has photos but none could be fetched (photo host slow or down):
+    // callers should not cache this render for long.
+    return Object.assign(done, { photosFailed: data.photosFailed });
   });
-  // The listing has photos but none could be fetched (photo host slow or down):
-  // callers should not cache this render for long.
-  return Object.assign(images, { photosFailed: data.photosFailed });
 }
 
-export function assetFilename(listing: Listing, name: AssetName): string {
-  return `${listing.slug}-${name}.png`;
+export function assetFilename(listing: Listing, name: AssetName, lang: Lang = "en"): string {
+  return `${listing.slug}-${name}${lang === "es" ? "-es" : ""}.png`;
 }

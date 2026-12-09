@@ -2,6 +2,7 @@ import type { Listing, LoanOfficer, PaymentSettings } from "./types";
 import { LISTING_STATUSES } from "./types";
 import { activeConcession, concessionBenefit, concessionEffect } from "./concessions";
 import { principalAndInterest } from "./amortize";
+import { isEs, locale, tr } from "./lang";
 
 export function slugify(input: string): string {
   return input
@@ -25,8 +26,19 @@ export function formatNumber(n: number): string {
   return new Intl.NumberFormat("en-US").format(n);
 }
 
+const STATUS_ES: Record<keyof typeof LISTING_STATUSES, string> = {
+  "coming-soon": "Próximamente",
+  "just-listed": "Recién Listada",
+  featured: "Casa Destacada",
+  "new-construction": "Nueva Construcción",
+  "open-house": "Casa Abierta",
+  "price-improved": "Nuevo Precio",
+  "under-contract": "Bajo Contrato",
+  "just-sold": "Recién Vendida",
+};
+
 export function statusLabel(listing: Listing): string {
-  return LISTING_STATUSES[listing.status];
+  return isEs() ? STATUS_ES[listing.status] : LISTING_STATUSES[listing.status];
 }
 
 export function streetLine(l: Listing): string {
@@ -44,6 +56,12 @@ export function fullAddress(l: Listing): string {
 /** "4 Beds · 3 Baths · 2,450 Sq Ft" */
 export function statsLine(l: Listing, sep = " · "): string {
   const parts: string[] = [];
+  if (isEs()) {
+    if (l.beds != null) parts.push(`${l.beds} ${l.beds === 1 ? "Habitación" : "Habitaciones"}`);
+    if (l.baths != null) parts.push(`${l.baths} ${l.baths === 1 ? "Baño" : "Baños"}`);
+    if (l.sqft != null) parts.push(`${formatNumber(l.sqft)} Pies²`);
+    return parts.join(sep);
+  }
   if (l.beds != null) parts.push(`${l.beds} Bed${l.beds === 1 ? "" : "s"}`);
   if (l.baths != null) parts.push(`${l.baths} Bath${l.baths === 1 ? "" : "s"}`);
   if (l.sqft != null) parts.push(`${formatNumber(l.sqft)} Sq Ft`);
@@ -55,7 +73,7 @@ export function formatOpenHouse(l: Listing): string | null {
   const d = new Date(`${l.openHouse.date}T12:00:00`);
   const day = isNaN(d.getTime())
     ? l.openHouse.date
-    : d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+    : d.toLocaleDateString(locale(), { weekday: "long", month: "long", day: "numeric" });
   return `${day} · ${l.openHouse.startTime} – ${l.openHouse.endTime}`;
 }
 
@@ -95,7 +113,10 @@ export function paymentInfo(l: Listing, lo: LoanOfficer) {
       c,
     );
     if (e.rateCut > 0) {
-      buydownNote = ` Reflects a seller-paid permanent buydown of ${e.points} discount points from ${ratePct}%.`;
+      buydownNote = tr(
+        ` Reflects a seller-paid permanent buydown of ${e.points} discount points from ${ratePct}%.`,
+        ` Refleja una reducción permanente de tasa pagada por el vendedor de ${e.points} puntos de descuento desde ${ratePct}%.`,
+      );
       settings.ratePct = e.ratePct;
       monthly = e.principalInterest;
       apr = e.aprPct;
@@ -107,8 +128,10 @@ export function paymentInfo(l: Listing, lo: LoanOfficer) {
     aprPct: apr,
     loanAmount: l.price * (1 - settings.downPaymentPct / 100),
     termYears: settings.termYears,
-    label: `${formatPrice(monthly)}/mo*`,
-    disclaimer: `*Est. principal & interest only on a ${settings.termYears}-yr fixed loan at ${settings.ratePct}% interest${apr ? ` (${apr}% APR)` : ""} with ${settings.downPaymentPct}% down.${buydownNote} Excludes taxes, insurance, HOA and PMI.${l.financing?.ratePct != null && l.financing.rateNote ? ` ${l.financing.rateNote}` : ""} Rates subject to change. Not a commitment to lend.`,
+    label: `${formatPrice(monthly)}${tr("/mo", "/mes")}*`,
+    disclaimer: isEs()
+      ? `*Estimado solo de capital e intereses en un préstamo a tasa fija de ${settings.termYears} años al ${settings.ratePct}% de interés${apr ? ` (${apr}% APR)` : ""} con ${settings.downPaymentPct}% de pago inicial.${buydownNote} No incluye impuestos, seguro, HOA ni PMI.${l.financing?.ratePct != null && l.financing.rateNote ? ` ${l.financing.rateNote}` : ""} Tasas sujetas a cambio. No es un compromiso de préstamo.`
+      : `*Est. principal & interest only on a ${settings.termYears}-yr fixed loan at ${settings.ratePct}% interest${apr ? ` (${apr}% APR)` : ""} with ${settings.downPaymentPct}% down.${buydownNote} Excludes taxes, insurance, HOA and PMI.${l.financing?.ratePct != null && l.financing.rateNote ? ` ${l.financing.rateNote}` : ""} Rates subject to change. Not a commitment to lend.`,
   };
 }
 
@@ -129,14 +152,14 @@ export function buyerBenefit(l: Listing, lo: LoanOfficer): { big: string[]; line
   const c = activeConcession(l);
   if (!c) return null;
   const line = concessionBenefit(c);
-  if (c.type === "closing-costs") return { big: [`${formatPrice(c.amount)} toward closing costs`], line };
+  if (c.type === "closing-costs") return { big: [tr(`${formatPrice(c.amount)} toward closing costs`, `${formatPrice(c.amount)} para gastos de cierre`)], line };
   const pay = paymentInfo(l, lo);
   if (!pay || pay.termYears !== 30) return { big: [], line };
   if (c.type === "permanent") {
     // paymentInfo already shows the bought-down payment; show what it saves.
     const before = principalAndInterest(pay.loanAmount, (l.financing?.ratePct ?? lo.payment?.ratePct)!);
     const saved = before - pay.monthly;
-    return { big: saved >= 1 ? [`Save ${formatPrice(Math.round(saved))}/mo*`] : [], line };
+    return { big: saved >= 1 ? [tr(`Save ${formatPrice(Math.round(saved))}/mo*`, `Ahorre ${formatPrice(Math.round(saved))}/mes*`)] : [], line };
   }
   const e = concessionEffect(
     { program: "conventional", downPct: lo.payment?.downPaymentPct ?? 20, loanAmount: pay.loanAmount, ratePct: pay.ratePct, principalInterest: pay.monthly, total: pay.monthly, cashToClose: 0 },
@@ -145,7 +168,7 @@ export function buyerBenefit(l: Listing, lo: LoanOfficer): { big: string[]; line
   );
   if (!e.schedule.length || !pay.aprPct) return { big: [], line };
   const steps = e.schedule.slice(0, -1).map((y) => `${y.ratePct}% ${y.label.toLowerCase()}`);
-  const note = `then ${pay.ratePct}% (${pay.aprPct}% APR)*`;
+  const note = tr(`then ${pay.ratePct}% (${pay.aprPct}% APR)*`, `luego ${pay.ratePct}% (${pay.aprPct}% APR)*`);
   // One step fits on one line; two or three steps get a line of their own.
   return { big: steps.length === 1 ? [`${steps[0]}, ${note}`] : [steps.join(" · "), note], line };
 }
@@ -153,7 +176,7 @@ export function buyerBenefit(l: Listing, lo: LoanOfficer): { big: string[]; line
 export function complianceLine(lo: LoanOfficer): string {
   const parts = [`${lo.name} NMLS #${lo.nmls}`];
   parts.push(lo.companyNmls ? `${lo.company} NMLS #${lo.companyNmls}` : lo.company);
-  parts.push("Equal Housing Opportunity");
+  parts.push(tr("Equal Housing Opportunity", "Igualdad de Oportunidades en la Vivienda"));
   return parts.join(" | ");
 }
 
