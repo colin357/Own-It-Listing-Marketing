@@ -1,5 +1,6 @@
 import { BUYDOWN_TYPES, type BuydownType, type Concession, type Listing } from "./types";
 import { principalAndInterest } from "./amortize";
+import { tr } from "./lang";
 
 /**
  * Seller concessions: the credit a seller offers toward the buyer's costs,
@@ -161,9 +162,9 @@ export function concessionEffect(s: ScenarioBase, price: number, c: Concession):
     if (credit <= limit + 0.5) {
       schedule = steps.map((step, i) => {
         const rate = Math.max(s.ratePct - step, 0);
-        return { label: `Year ${i + 1}`, ratePct: round3(rate), total: s.total - (s.principalInterest - principalAndInterest(s.loanAmount, rate)) };
+        return { label: tr(`Year ${i + 1}`, `Año ${i + 1}`), ratePct: round3(rate), total: s.total - (s.principalInterest - principalAndInterest(s.loanAmount, rate)) };
       });
-      schedule.push({ label: `Years ${steps.length + 1}–30`, ratePct: s.ratePct, total: s.total });
+      schedule.push({ label: tr(`Years ${steps.length + 1}–30`, `Años ${steps.length + 1}–30`), ratePct: s.ratePct, total: s.total });
     }
   } else if (c.type === "permanent") {
     credit = (PERMANENT_POINTS / 100) * s.loanAmount;
@@ -222,15 +223,15 @@ const dollars = (n: number) =>
 
 /** Short tag for graphics: "Seller-paid 2-1 buydown", "$10,000 toward closing costs". */
 export function concessionTag(c: Concession): string {
-  if (c.type === "closing-costs") return `${dollars(c.amount)} toward closing costs`;
-  if (c.type === "permanent") return "Seller-paid rate buydown";
-  return `Seller-paid ${c.type} buydown`;
+  if (c.type === "closing-costs") return tr(`${dollars(c.amount)} toward closing costs`, `${dollars(c.amount)} para gastos de cierre`);
+  if (c.type === "permanent") return tr("Seller-paid rate buydown", "Reducción de tasa pagada por el vendedor");
+  return tr(`Seller-paid ${c.type} buydown`, `Reducción de tasa ${c.type} pagada por el vendedor`);
 }
 
 /** "for the first 2 years", "for the first year" */
 function firstYears(type: BuydownType): string {
   const years = BUYDOWNS[type].steps?.length ?? 0;
-  return years === 1 ? "for the first year" : `for the first ${years} years`;
+  return years === 1 ? tr("for the first year", "durante el primer año") : tr(`for the first ${years} years`, `durante los primeros ${years} años`);
 }
 
 /**
@@ -238,25 +239,45 @@ function firstYears(type: BuydownType): string {
  * payment for the first 2 years". Buyers don't know what a "2-1 buydown" is.
  */
 export function concessionBenefit(c: Concession): string {
-  if (c.type === "closing-costs") return "Paid by the seller, so you bring less cash to closing";
-  if (c.type === "permanent") return "Seller pays to lower your rate for the life of the loan";
-  return `Seller pays to lower your rate ${firstYears(c.type)}`;
+  if (c.type === "closing-costs") return tr("Paid by the seller, so you bring less cash to closing", "Lo paga el vendedor, así necesita menos dinero al cierre");
+  if (c.type === "permanent") return tr("Seller pays to lower your rate for the life of the loan", "El vendedor paga para bajar su tasa durante toda la vida del préstamo");
+  return tr(`Seller pays to lower your rate ${firstYears(c.type)}`, `El vendedor paga para bajar su tasa ${firstYears(c.type)}`);
 }
 
 /** "The seller will pay to lower your monthly payment for the first 2 years (a 2-1 rate buydown)." */
 export function concessionSentence(c: Concession): string {
-  if (c.type === "closing-costs") return `The seller will pay ${dollars(c.amount)} of your closing costs, so you bring less cash to closing.`;
-  if (c.type === "permanent") return "The seller will pay to lower your interest rate for the life of the loan (a permanent rate buydown).";
-  return `The seller will pay to lower your monthly payment ${firstYears(c.type)} (a ${c.type} rate buydown).`;
+  if (c.type === "closing-costs")
+    return tr(
+      `The seller will pay ${dollars(c.amount)} of your closing costs, so you bring less cash to closing.`,
+      `El vendedor pagará ${dollars(c.amount)} de sus gastos de cierre, así necesita menos dinero al cierre.`,
+    );
+  if (c.type === "permanent")
+    return tr(
+      "The seller will pay to lower your interest rate for the life of the loan (a permanent rate buydown).",
+      "El vendedor pagará para bajar su tasa de interés durante toda la vida del préstamo (una reducción permanente de tasa).",
+    );
+  return tr(
+    `The seller will pay to lower your monthly payment ${firstYears(c.type)} (a ${c.type} rate buydown).`,
+    `El vendedor pagará para bajar su pago mensual ${firstYears(c.type)} (una reducción de tasa ${c.type}).`,
+  );
 }
 
 /** Short disclaimer for materials that show a concession. */
 export function concessionDisclaimer(c: Concession): string {
   const steps = BUYDOWNS[c.type].steps;
   const what = steps
-    ? `Seller-paid ${c.type} temporary buydown: rate ${steps.map((s, i) => `${s}% lower in year ${i + 1}`).join(", ")}, then the note-rate payment shown; buyer must qualify at the note rate.`
+    ? tr(
+        `Seller-paid ${c.type} temporary buydown: rate ${steps.map((s, i) => `${s}% lower in year ${i + 1}`).join(", ")}, then the note-rate payment shown; buyer must qualify at the note rate.`,
+        `Reducción temporal de tasa ${c.type} pagada por el vendedor: tasa ${steps.map((s, i) => `${s}% más baja en el año ${i + 1}`).join(", ")}, luego el pago a la tasa del pagaré indicado; el comprador debe calificar a la tasa del pagaré.`,
+      )
     : c.type === "permanent"
-      ? `Seller-paid permanent buydown assumes ${PERMANENT_POINTS} discount point${PERMANENT_POINTS === 1 ? "" : "s"} lowering the rate about ${PERMANENT_POINTS * RATE_CUT_PER_POINT}%; pricing varies by lender.`
-      : `Seller credit of ${dollars(c.amount)} toward closing costs.`;
-  return `${what} Seller concessions are subject to loan program limits, the purchase contract and lender approval.`;
+      ? tr(
+          `Seller-paid permanent buydown assumes ${PERMANENT_POINTS} discount point${PERMANENT_POINTS === 1 ? "" : "s"} lowering the rate about ${PERMANENT_POINTS * RATE_CUT_PER_POINT}%; pricing varies by lender.`,
+          `La reducción permanente pagada por el vendedor supone ${PERMANENT_POINTS} punto${PERMANENT_POINTS === 1 ? "" : "s"} de descuento que baja la tasa alrededor de ${PERMANENT_POINTS * RATE_CUT_PER_POINT}%; los precios varían según el prestamista.`,
+        )
+      : tr(`Seller credit of ${dollars(c.amount)} toward closing costs.`, `Crédito del vendedor de ${dollars(c.amount)} para gastos de cierre.`);
+  return `${what} ${tr(
+    "Seller concessions are subject to loan program limits, the purchase contract and lender approval.",
+    "Las concesiones del vendedor están sujetas a los límites del programa de préstamo, el contrato de compra y la aprobación del prestamista.",
+  )}`;
 }

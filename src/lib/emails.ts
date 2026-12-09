@@ -2,6 +2,8 @@ import type { Listing, LoanOfficer } from "./types";
 import { formatOpenHouse, formatPrice, fullAddress, paymentInfo, statsLine, streetLine } from "./format";
 import { programOptions } from "./mortgage";
 import { activeConcession, concessionSentence } from "./concessions";
+import { isEs } from "./lang";
+import { buildEmailsEs } from "./emailsEs";
 
 /**
  * Ready-to-send emails for the listing agent, written in the agent's voice.
@@ -17,7 +19,7 @@ export interface Email {
   body: string;
 }
 
-const lines = (...parts: (string | null | undefined | false)[]) =>
+export const lines = (...parts: (string | null | undefined | false)[]) =>
   parts
     .filter((x): x is string => typeof x === "string")
     .join("\n")
@@ -28,23 +30,24 @@ function signature(l: Listing): string {
   return lines("Best,", l.agent.name, [l.agent.brokerage, l.agent.phone].filter(Boolean).join(" | "));
 }
 
-function loLine(lo: LoanOfficer): string {
+export function loLine(lo: LoanOfficer): string {
   const reach = [lo.phone, lo.email].filter(Boolean).join(" or ");
   return `${lo.name} (NMLS #${lo.nmls}) with ${lo.company}${reach ? `, ${reach}` : ""}`;
 }
 
-function highlightList(l: Listing, max = 5): string | null {
+export function highlightList(l: Listing, max = 5): string | null {
   const h = l.highlights.slice(0, max);
   return h.length ? h.map((x) => `• ${x}`).join("\n") : null;
 }
 
-function factsLine(l: Listing): string {
+export function factsLine(l: Listing): string {
   const stats = statsLine(l, " | ");
   return `${formatPrice(l.price)}${stats ? ` | ${stats}` : ""}`;
 }
 
 /** `url` is where buyers see the home: the buyer page, or the MLS / Zillow link. */
 export function buildEmails(l: Listing, lo: LoanOfficer, url = l.listingUrl): Email[] {
+  if (isEs()) return buildEmailsEs(l, lo, url);
   const street = streetLine(l);
   const sold = l.status === "just-sold";
   const pending = l.status === "under-contract";

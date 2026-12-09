@@ -10,6 +10,7 @@ import {
   type ConcessionEffect,
   type Program as LoanProgram,
 } from "./concessions";
+import { isEs, tr } from "./lang";
 
 export { principalAndInterest };
 
@@ -77,6 +78,14 @@ export const APR_FEES_PCT = 1;
  *   residual income, and approvals at 50% or more are routine, so using 41%
  *   made VA buyers look like they need more income than conventional buyers.
  */
+const BEST_FOR_ES: Record<string, string> = {
+  "conv-low": "Buen crédito y algunos ahorros",
+  "conv-20": "Sin seguro hipotecario, el pago más bajo",
+  "conv-30": "El pago más bajo y el préstamo más pequeño",
+  fha: "Puntajes de crédito más bajos y menos ahorros",
+  va: "Veteranos y militares elegibles",
+};
+
 export const GUIDELINES: Record<string, { minCredit: number; maxDti: number; bestFor: string }> = {
   "conv-low": { minCredit: 620, maxDti: 45, bestFor: "Good credit and some savings" },
   "conv-20": { minCredit: 620, maxDti: 45, bestFor: "No mortgage insurance, lowest payment" },
@@ -195,7 +204,7 @@ function inputs(l: Listing, lo: LoanOfficer) {
   return { i, annualTaxes, annualInsurance, taxesEstimated: f?.annualTaxes == null, insuranceEstimated: f?.annualInsurance == null };
 }
 
-function conventional(i: Inputs, id: string, downPct: number, name = "Conventional"): Scenario {
+function conventional(i: Inputs, id: string, downPct: number, name = tr("Conventional", "Convencional")): Scenario {
   const downPayment = i.price * (downPct / 100);
   const loanAmount = i.price - downPayment;
   const principalInterest = principalAndInterest(loanAmount, i.ratePct);
@@ -205,7 +214,7 @@ function conventional(i: Inputs, id: string, downPct: number, name = "Convention
     id,
     program: "conventional",
     name,
-    detail: `${downPct}% down`,
+    detail: tr(`${downPct}% down`, `${downPct}% inicial`),
     downPct,
     downPayment,
     loanAmount,
@@ -234,7 +243,7 @@ function fha(i: Inputs): Scenario {
     id: "fha",
     program: "fha",
     name: "FHA",
-    detail: "3.5% down",
+    detail: tr("3.5% down", "3.5% inicial"),
     downPct,
     downPayment,
     loanAmount,
@@ -258,7 +267,7 @@ function va(i: Inputs): Scenario {
     id: "va",
     program: "va",
     name: "VA",
-    detail: "0% down",
+    detail: tr("0% down", "0% inicial"),
     downPct: 0,
     downPayment: 0,
     loanAmount,
@@ -268,7 +277,7 @@ function va(i: Inputs): Scenario {
     taxes: i.taxes,
     insurance: i.insurance,
     mortgageInsurance: 0,
-    miLabel: "None",
+    miLabel: tr("None", "Ninguno"),
     hoa: i.hoa,
     total: principalInterest + i.taxes + i.insurance + i.hoa,
     cashToClose: (i.price * CLOSING_COST_PCT) / 100,
@@ -281,7 +290,7 @@ function va(i: Inputs): Scenario {
  * where all four programs are listed).
  */
 function baseScenarios(i: Inputs, withVa: boolean): Scenario[] {
-  if (isLuxury(i.price)) return [conventional(i, "conv-20", 20, "Luxury"), conventional(i, "conv-30", 30, "Luxury"), va(i)];
+  if (isLuxury(i.price)) return [conventional(i, "conv-20", 20, tr("Luxury", "Lujo")), conventional(i, "conv-30", 30, tr("Luxury", "Lujo")), va(i)];
   return [conventional(i, "conv-low", 10), conventional(i, "conv-20", 20), fha(i), ...(withVa ? [va(i)] : [])];
 }
 
@@ -291,6 +300,7 @@ function buildDisclaimer(
   x: NonNullable<ReturnType<typeof inputs>>,
   extra: string[] = [],
 ): string {
+  if (isEs()) return buildDisclaimerEs(l, scenarios, x, extra);
   const rateText = scenarios
     .map((s) => `${s.name} ${s.detail}: ${s.ratePct}% rate${s.aprPct ? ` (${s.aprPct}% APR)` : ""}, ${formatPrice(s.downPayment)} down, ${formatPrice(Math.round(s.loanAmount))} loan`)
     .join("; ");
@@ -305,6 +315,31 @@ function buildDisclaimer(
     activeConcession(l) ? concessionDisclaimer(activeConcession(l)!) : "",
     ...extra,
     `Actual rates, payments and mortgage insurance vary based on credit, loan amount, occupancy and other factors. Rates subject to change without notice. Not a commitment to lend. Subject to credit approval.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function buildDisclaimerEs(
+  l: Listing,
+  scenarios: Scenario[],
+  x: NonNullable<ReturnType<typeof inputs>>,
+  extra: string[],
+): string {
+  const rateText = scenarios
+    .map((s) => `${s.name} ${s.detail}: tasa de ${s.ratePct}%${s.aprPct ? ` (${s.aprPct}% APR)` : ""}, ${formatPrice(s.downPayment)} de pago inicial, préstamo de ${formatPrice(Math.round(s.loanAmount))}`)
+    .join("; ");
+  const hasFha = scenarios.some((s) => s.id === "fha");
+  const hasVa = scenarios.some((s) => s.id === "va");
+  return [
+    `Los pagos son estimados solo con fines ilustrativos, basados en un precio de compra de ${formatPrice(l.price)} y plazos fijos de ${TERM_YEARS} años. ${rateText}.`,
+    `Los pagos incluyen capital, intereses, impuestos a la propiedad${x.taxesEstimated ? " estimados" : ""} de ${formatPrice(Math.round(x.annualTaxes))}/año, seguro de vivienda${x.insuranceEstimated ? " estimado" : ""} de ${formatPrice(Math.round(x.annualInsurance))}/año${x.i.hoa ? `, cuotas de HOA de ${formatPrice(x.i.hoa)}/mes` : ""} y seguro hipotecario cuando aplique.`,
+    hasFha ? `FHA incluye un MIP inicial de ${FHA_UFMIP_PCT}% financiado en el préstamo y MIP anual; los préstamos FHA están sujetos a los límites de préstamo del condado.` : "",
+    hasVa ? `VA supone el primer uso con la cuota de financiamiento de ${VA_FUNDING_FEE_PCT}% financiada; se requiere elegibilidad.` : "",
+    x.i.rateNote ?? "",
+    activeConcession(l) ? concessionDisclaimer(activeConcession(l)!) : "",
+    ...extra,
+    `Las tasas, pagos y seguro hipotecario reales varían según el crédito, el monto del préstamo, la ocupación y otros factores. Tasas sujetas a cambio sin previo aviso. No es un compromiso de préstamo. Sujeto a aprobación de crédito.`,
   ]
     .filter(Boolean)
     .join(" ");
@@ -362,7 +397,7 @@ export function programOptions(l: Listing, lo: LoanOfficer): ProgramOptions | nu
   const scenarios: Program[] = baseScenarios(x.i, true).map((base) => {
     const s = withConcession(l, base);
     const g = GUIDELINES[s.id];
-    return { ...s, ...g, incomeNeeded: (s.total * 12) / (g.maxDti / 100) };
+    return { ...s, ...g, bestFor: isEs() ? BEST_FOR_ES[s.id] : g.bestFor, incomeNeeded: (s.total * 12) / (g.maxDti / 100) };
   });
   // Group programs sharing a ratio: "45% for Conventional and 50% for FHA and VA".
   const byDti = new Map<number, string[]>();
@@ -371,8 +406,10 @@ export function programOptions(l: Listing, lo: LoanOfficer): ProgramOptions | nu
     if (!names.includes(s.name)) names.push(s.name);
     byDti.set(s.maxDti, names);
   }
-  const ratios = [...byDti].map(([dti, names]) => `${dti}% for ${names.join(" and ")}`).join(" and ");
-  const dtiNote = `Income needed is gross household income at a debt-to-income ratio of ${ratios}, assuming no other monthly debts; VA also requires residual income. Credit scores are typical minimums; requirements vary by lender and borrower. Cash to close includes the down payment and estimated closing costs and prepaids of ${CLOSING_COST_PCT}% of the price.`;
+  const ratios = [...byDti].map(([dti, names]) => tr(`${dti}% for ${names.join(" and ")}`, `${dti}% para ${names.join(" y ")}`)).join(tr(" and ", " y "));
+  const dtiNote = isEs()
+    ? `El ingreso necesario es el ingreso bruto del hogar con una relación deuda-ingreso de ${ratios}, sin otras deudas mensuales; VA también requiere ingreso residual. Los puntajes de crédito son mínimos típicos; los requisitos varían según el prestamista y el prestatario. El dinero para el cierre incluye el pago inicial y los gastos de cierre y prepagos estimados de ${CLOSING_COST_PCT}% del precio.`
+    : `Income needed is gross household income at a debt-to-income ratio of ${ratios}, assuming no other monthly debts; VA also requires residual income. Credit scores are typical minimums; requirements vary by lender and borrower. Cash to close includes the down payment and estimated closing costs and prepaids of ${CLOSING_COST_PCT}% of the price.`;
   return {
     scenarios,
     annualTaxes: x.annualTaxes,
@@ -382,6 +419,9 @@ export function programOptions(l: Listing, lo: LoanOfficer): ProgramOptions | nu
     incomePer500Debt: (500 * 12) / (Math.min(...scenarios.map((s) => s.maxDti)) / 100),
     disclaimer: buildDisclaimer(l, scenarios, x, [dtiNote]),
     paymentDisclaimer: buildDisclaimer(l, scenarios, x),
-    cashNote: `Cash to close includes the down payment and estimated closing costs and prepaids of ${CLOSING_COST_PCT}% of the price. Credit scores are typical minimums.`,
+    cashNote: tr(
+      `Cash to close includes the down payment and estimated closing costs and prepaids of ${CLOSING_COST_PCT}% of the price. Credit scores are typical minimums.`,
+      `El dinero para el cierre incluye el pago inicial y los gastos de cierre y prepagos estimados de ${CLOSING_COST_PCT}% del precio. Los puntajes de crédito son mínimos típicos.`,
+    ),
   };
 }
