@@ -29,7 +29,16 @@ const hasSellerCredit = (l: Listing, lo: LoanOfficer | null) =>
 function emailParts(ls: Listing[], lo: LoanOfficer | null, origin: string): Part[] {
   const who = firstName(ls[0].agent.name);
   const hi: Part = { kind: "p", text: `Hi${who ? ` ${who}` : ""},` };
-  const bye: Part = { kind: "p", text: "Let me know if you'd like anything changed. And send any buyers with financing questions my way!" };
+  // Opens by introducing the loan officer, since some agents don't know them yet (Colin, 2026-12-09).
+  const title = lo?.title?.trim() || "loan officer";
+  const intro: Part[] = lo?.name?.trim()
+    ? [{ kind: "p", text: `This is ${lo.name.trim()}, ${title}${lo.company?.trim() ? ` with ${lo.company.trim()}` : ""}.` }]
+    : [];
+  // The email is about helping the agent and their business, not their buyers (Colin, 2026-12-09).
+  const bye: Part = {
+    kind: "p",
+    text: "I'm here to support you and your business. Call or text me anytime for changes, another kit, or help with a buyer's financing.",
+  };
   // Short signature: the loan officer's name, NMLS #, phone and company (Colin, 2026-11-10; NMLS # added 2026-11-16).
   const nmls = lo?.nmls?.trim() ? `NMLS #${lo.nmls.trim()}` : "";
   const sigLines = lo ? [lo.name, nmls, lo.phone, lo.company].map((x) => x?.trim()).filter(Boolean) : [];
@@ -43,12 +52,13 @@ function emailParts(ls: Listing[], lo: LoanOfficer | null, origin: string): Part
     const kitUrl = `${origin}/l/${l.slug}`;
     return [
       hi,
+      ...intro,
       {
         kind: "p",
         text:
           l.status === "just-listed"
-            ? `Congrats on your new listing at ${streetLine(l)}! I put together a free marketing kit for it, made for this home and ready to post, print or send.`
-            : `I put together a free marketing kit for your listing at ${streetLine(l)}, made for this home and ready to post, print or send.`,
+            ? `Congrats on your new listing at ${streetLine(l)}! I made you a free marketing kit to help you promote it and keep your name out there. It's ready to post, print or send.`
+            : `I made you a free marketing kit for your listing at ${streetLine(l)} to help you promote it and keep your name out there. It's ready to post, print or send.`,
       },
       { kind: "link", heading: "YOUR KIT", url: kitUrl },
       ...(l.photos.length
@@ -69,7 +79,7 @@ function emailParts(ls: Listing[], lo: LoanOfficer | null, origin: string): Part
           ...(hasSellerCredit(l, lo)
             ? [{ label: "Seller credit", text: "If your seller will help with buyer costs, pick an option and every graphic and flyer updates to show the lower payment." }]
             : []),
-          { label: "Emails", text: "Ready-to-send emails for your sphere and buyers are at the bottom of the kit." },
+          { label: "Emails", text: "Ready-to-send emails for your sphere and past clients are at the bottom of the kit." },
         ],
       },
       { kind: "link", text: "Download everything at once:", url: `${kitUrl}/download` },
@@ -81,11 +91,12 @@ function emailParts(ls: Listing[], lo: LoanOfficer | null, origin: string): Part
   const missingPhotos = ls.filter((l) => !l.photos.length);
   return [
     hi,
+    ...intro,
     {
       kind: "p",
       text: ls.every((l) => l.status === "just-listed")
-        ? `Congrats on your new listings! I put together a free marketing kit for each of your ${ls.length} homes, made for that home and ready to post, print or send.`
-        : `I put together a free marketing kit for each of your ${ls.length} listings, made for that home and ready to post, print or send.`,
+        ? `Congrats on your new listings! I made you a free marketing kit for each one to help you promote them. They're ready to post, print or send.`
+        : `I made you a free marketing kit for each of your ${ls.length} listings to help you promote them. They're ready to post, print or send.`,
     },
     {
       kind: "homes",
@@ -112,7 +123,7 @@ function emailParts(ls: Listing[], lo: LoanOfficer | null, origin: string): Part
         ...(ls.some((l) => hasSellerCredit(l, lo))
           ? [{ label: "Seller credit", text: "If a seller will help with buyer costs, pick an option on that kit and every graphic and flyer updates to show the lower payment." }]
           : []),
-        { label: "Emails", text: "Ready-to-send emails for your sphere and buyers are at the bottom of each kit." },
+        { label: "Emails", text: "Ready-to-send emails for your sphere and past clients are at the bottom of each kit." },
         { label: "Download", text: "Each kit has a Download all button to save everything at once." },
       ],
     },
