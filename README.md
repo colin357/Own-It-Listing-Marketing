@@ -79,6 +79,10 @@ Each loan officer has a private link (copy it from **Admin → Loan officers**).
 - Photos come from the same Zillow/Apify lookup as detection.
 - Links are an HMAC of the loan officer's slug with `LO_LINK_SECRET` (falls back to `ADMIN_PASSWORD`). Change the secret to revoke every link at once.
 
+### Client portal hand-off — `/go/portal`
+
+The Own It client portal's **Marketing Kits** tab sends a loan officer straight to their account page. The portal signs `email|exp` with `PORTAL_LINK_SECRET` (same value set on both Vercel projects) and links to `/go/portal?email=…&exp=…&sig=…`; links expire within 15 minutes. An unknown email, bad signature or missing secret lands on `/login`.
+
 ### 2. Automation API (Zapier, Make, CRM webhooks, scripts)
 
 All API calls need `Authorization: Bearer $API_KEY`.
