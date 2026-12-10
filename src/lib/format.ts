@@ -135,42 +135,51 @@ export function paymentInfo(l: Listing, lo: LoanOfficer) {
   };
 }
 
+/** One rate on the graphics' rate ladder: "5.237%" over "Year 1". */
+export type BenefitRate = { value: string; label: string };
+
 /**
  * What the seller's incentive does for the buyer, for the graphics. Buyers
- * don't know what a "2-1 buydown" is, so lead with the rate they get:
+ * don't know what a "2-1 buydown" is, so lead with the rates they get, laid
+ * out as a ladder:
  *
- *   5.255% year 1 · 6.255% year 2
- *   then 7.255% (7.356% APR)*
  *   Seller pays to lower your rate for the first 2 years
+ *   5.255%   6.255%   7.255%      7.356%
+ *   YEAR 1   YEAR 2   YEARS 3–30  APR*
  *
  * Reg Z (12 CFR 1026.24(c), (f)(2)) treats a stated rate as a trigger: an ad
  * for a rate that changes must give every rate, how long each applies, and
- * the APR, with equal prominence. So the step-up and APR always sit in the
- * same type as the year-1 rate, and no rate is shown when there's no APR.
+ * the APR, with equal prominence. So every step, the note rate and the APR
+ * are set in the same type, and no rate is shown when there's no APR.
+ * `big` is a single headline for the other incentives (closing costs,
+ * permanent buydown savings).
  */
-export function buyerBenefit(l: Listing, lo: LoanOfficer): { big: string[]; line: string } | null {
+export function buyerBenefit(
+  l: Listing,
+  lo: LoanOfficer,
+): { line: string; big: string | null; rates: BenefitRate[] } | null {
   const c = activeConcession(l);
   if (!c) return null;
   const line = concessionBenefit(c);
-  if (c.type === "closing-costs") return { big: [tr(`${formatPrice(c.amount)} toward closing costs`, `${formatPrice(c.amount)} para gastos de cierre`)], line };
+  const none = { line, big: null, rates: [] };
+  if (c.type === "closing-costs") return { ...none, big: tr(`${formatPrice(c.amount)} toward closing costs`, `${formatPrice(c.amount)} para gastos de cierre`) };
   const pay = paymentInfo(l, lo);
-  if (!pay || pay.termYears !== 30) return { big: [], line };
+  if (!pay || pay.termYears !== 30) return none;
   if (c.type === "permanent") {
     // paymentInfo already shows the bought-down payment; show what it saves.
     const before = principalAndInterest(pay.loanAmount, (l.financing?.ratePct ?? lo.payment?.ratePct)!);
     const saved = before - pay.monthly;
-    return { big: saved >= 1 ? [tr(`Save ${formatPrice(Math.round(saved))}/mo*`, `Ahorre ${formatPrice(Math.round(saved))}/mes*`)] : [], line };
+    return { ...none, big: saved >= 1 ? tr(`Save ${formatPrice(Math.round(saved))}/mo*`, `Ahorre ${formatPrice(Math.round(saved))}/mes*`) : null };
   }
   const e = concessionEffect(
     { program: "conventional", downPct: lo.payment?.downPaymentPct ?? 20, loanAmount: pay.loanAmount, ratePct: pay.ratePct, principalInterest: pay.monthly, total: pay.monthly, cashToClose: 0 },
     l.price,
     c,
   );
-  if (!e.schedule.length || !pay.aprPct) return { big: [], line };
-  const steps = e.schedule.slice(0, -1).map((y) => `${y.ratePct}% ${y.label.toLowerCase()}`);
-  const note = tr(`then ${pay.ratePct}% (${pay.aprPct}% APR)*`, `luego ${pay.ratePct}% (${pay.aprPct}% APR)*`);
-  // One step fits on one line; two or three steps get a line of their own.
-  return { big: steps.length === 1 ? [`${steps[0]}, ${note}`] : [steps.join(" · "), note], line };
+  if (!e.schedule.length || !pay.aprPct) return none;
+  const rates = e.schedule.map((y) => ({ value: `${y.ratePct}%`, label: y.label }));
+  rates.push({ value: `${pay.aprPct}%`, label: "APR*" });
+  return { line, big: null, rates };
 }
 
 export function complianceLine(lo: LoanOfficer): string {

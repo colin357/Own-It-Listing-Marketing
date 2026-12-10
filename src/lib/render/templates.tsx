@@ -34,7 +34,7 @@ import { tr } from "../lang";
  */
 
 /** Bump when templates change so cached PNGs/PDFs are re-rendered. */
-export const TEMPLATE_VERSION = "10";
+export const TEMPLATE_VERSION = "11";
 
 /** Cache key for a listing's graphics: changes with the templates, the listing, the rates shown and the LO's headshot crop. */
 export function assetVersion(l: Listing, lo?: Pick<LoanOfficer, "headshotUrl" | "headshotCrop">): string {
@@ -319,31 +319,59 @@ function openHousePill(d: RenderData, size: number) {
 
 /**
  * What the seller's incentive does for the buyer, when the agent has added
- * one: the year-1 rate with its step-up and APR (see buyerBenefit), then a
- * plain-words line. Replaces the old "Seller-paid 2-1 buydown" pill, which
- * buyers didn't understand.
+ * one. Temporary buydowns get a rate ladder: a plain-words line on top, then
+ * each year's rate, the note rate and the APR side by side, all in the same
+ * type (Reg Z equal prominence, see buyerBenefit) with small labels under
+ * them, like the beds/baths stats. Other incentives get one bold line.
+ * `size` is the label size; `width` caps the ladder so long ones (3-2-1)
+ * shrink to fit instead of wrapping.
  */
-function creditPill(d: RenderData, size: number, bg = d.accent, color = d.onAccent) {
+function creditPill(d: RenderData, size: number, bg = d.accent, color = d.onAccent, width?: number) {
   const b = buyerBenefit(d.listing, d.lo);
   if (!b) return null;
-  const big = size * 1.45;
+  const dim = color === "#fff" ? "rgba(255,255,255,0.7)" : "rgba(10,10,10,0.6)";
+  const rule = color === "#fff" ? "rgba(255,255,255,0.25)" : "rgba(10,10,10,0.15)";
+  const padX = size * 1.3;
+  // Archivo Black digits run ~0.66em wide; size the numbers so the row fits.
+  let num = size * 2.3;
+  if (width && b.rates.length) {
+    const ems = b.rates.reduce((w, r) => w + Math.max(r.value.length * 0.66, (r.label.length * 0.85 * size * 0.62) / num), 0);
+    const gaps = (b.rates.length - 1) * 1.1;
+    num = Math.min(num, (width - padX * 2) / (ems + gaps));
+  }
   return (
     <div
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: size * 0.4,
+        gap: size * 0.75,
         background: bg,
-        borderRadius: size * 0.7,
-        padding: `${size * 0.75}px ${size * 1.1}px`,
+        borderRadius: size * 0.6,
+        padding: `${size * 0.95}px ${padX}px ${size * 1.05}px`,
       }}
     >
-      {b.big.map((t) => (
-        <div key={t} style={{ display: "flex", ...head(big, color), letterSpacing: 0, lineHeight: 1.05 }}>
-          {t}
+      <div style={{ display: "flex", ...body(size * (b.rates.length || b.big ? 1 : 1.2), color, 600), lineHeight: 1.2 }}>{b.line}</div>
+      {b.big ? <div style={{ display: "flex", ...head(size * 1.9, color), letterSpacing: 0, lineHeight: 1 }}>{b.big}</div> : null}
+      {b.rates.length ? (
+        <div style={{ display: "flex", alignItems: "stretch" }}>
+          {b.rates.map((r, i) => (
+            <div
+              key={r.label}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: size * 0.35,
+                paddingLeft: i ? num * 0.55 : 0,
+                paddingRight: i < b.rates.length - 1 ? num * 0.55 : 0,
+                borderLeft: i ? `${Math.max(1, size * 0.08)}px solid ${rule}` : "none",
+              }}
+            >
+              <div style={{ display: "flex", ...head(num, color), letterSpacing: 0, lineHeight: 1 }}>{r.value}</div>
+              <div style={{ display: "flex", ...label(size * 0.62, dim) }}>{r.label}</div>
+            </div>
+          ))}
         </div>
-      ))}
-      <div style={{ display: "flex", ...body(b.big.length ? size * 1.05 : size * 1.2, color, b.big.length ? 500 : 700), lineHeight: 1.2 }}>{b.line}</div>
+      ) : null}
     </div>
   );
 }
@@ -375,7 +403,7 @@ export function SquarePost(d: RenderData) {
           <Headline l={l} width={760} max={150} color="#fff" />
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
             {openHousePill(d, 20)}
-            {creditPill(d, 20, "#fff", INK)}
+            {creditPill(d, 20, "#fff", INK, 968)}
           </div>
         </div>
         <div style={{ position: "absolute", left: 56, right: 56, bottom: 44, display: "flex", flexDirection: "column", gap: 12 }}>
@@ -432,7 +460,7 @@ export function StoryPost(d: RenderData) {
         <StatsInline l={l} size={38} color={INK} dim={MUTED} />
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
           {openHousePill(d, 22)}
-          {creditPill(d, 22, INK, "#fff")}
+          {creditPill(d, 22, PAPER, INK, 952)}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 20, marginTop: "auto" }}>
           <div style={{ display: "flex", height: 2, background: LINE }} />
@@ -462,7 +490,7 @@ export function LandscapePost(d: RenderData) {
         <div style={{ display: "flex", ...label(17, INK, 900) }}>{streetLine(l)}</div>
         <div style={{ display: "flex", ...label(14, MUTED) }}>{cityLine(l)}</div>
         <StatsInline l={l} size={26} color={INK} dim={MUTED} />
-        {activeConcession(l) ? <div style={{ display: "flex" }}>{creditPill(d, 12, INK, "#fff")}</div> : null}
+        {activeConcession(l) ? <div style={{ display: "flex" }}>{creditPill(d, 14, PAPER, INK, 452)}</div> : null}
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: "auto" }}>
           <div style={{ display: "flex", gap: 22 }}>
             <Person
@@ -512,7 +540,7 @@ export function DetailsPost(d: RenderData) {
           </div>
           <div style={{ display: "flex", ...label(20, "#fff") }}>{`${l.city}, ${l.state}`}</div>
         </div>
-        <div style={{ position: "absolute", left: 56, bottom: 36, display: "flex" }}>{creditPill(d, 20)}</div>
+        <div style={{ position: "absolute", left: 56, bottom: 36, display: "flex" }}>{creditPill(d, 20, d.accent, d.onAccent, 968)}</div>
       </div>
       <div style={{ display: "flex", gap: 6, height: 200, paddingTop: 6 }}>
         {strip.map((src, i) => (
@@ -610,7 +638,7 @@ export function Flyer(d: RenderData) {
               </div>
             ))}
           </div>
-          {activeConcession(l) ? <div style={{ display: "flex", marginTop: "auto" }}>{creditPill(d, 16, INK, "#fff")}</div> : null}
+          {activeConcession(l) ? <div style={{ display: "flex", marginTop: "auto" }}>{creditPill(d, 16, PAPER, INK, 740)}</div> : null}
         </div>
         <div
           style={{
