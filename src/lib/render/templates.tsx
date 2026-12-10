@@ -319,11 +319,10 @@ function openHousePill(d: RenderData, size: number) {
 
 /**
  * What the seller's incentive does for the buyer, when the agent has added
- * one. Temporary buydowns get a rate ladder: a plain-words line on top, then
- * each year's rate, the note rate and the APR side by side, all in the same
- * type (Reg Z equal prominence, see buyerBenefit) with small labels under
- * them, like the beds/baths stats. Other incentives get one bold line.
- * `size` is the label size; `width` caps the ladder so long ones (3-2-1)
+ * one, explained in plain words (see buyerBenefit): a small title naming the
+ * incentive, one sentence on what it does, then for temporary buydowns a row
+ * of steps ("Year 1 / 2% lower rate" ... "Years 3–30 / Your full rate").
+ * `size` is the sentence size; `width` caps the box so long ones (3-2-1)
  * shrink to fit instead of wrapping.
  */
 function creditPill(d: RenderData, size: number, bg = d.accent, color = d.onAccent, width?: number) {
@@ -331,43 +330,44 @@ function creditPill(d: RenderData, size: number, bg = d.accent, color = d.onAcce
   if (!b) return null;
   const dim = color === "#fff" ? "rgba(255,255,255,0.7)" : "rgba(10,10,10,0.6)";
   const rule = color === "#fff" ? "rgba(255,255,255,0.25)" : "rgba(10,10,10,0.15)";
-  const padX = size * 1.3;
-  // Archivo Black digits run ~0.66em wide; size the numbers so the row fits.
-  let num = size * 2.3;
-  if (width && b.rates.length) {
-    const ems = b.rates.reduce((w, r) => w + Math.max(r.value.length * 0.66, (r.label.length * 0.85 * size * 0.62) / num), 0);
-    const gaps = (b.rates.length - 1) * 1.1;
-    num = Math.min(num, (width - padX * 2) / (ems + gaps));
+  const padX = size * 1.2;
+  // Montserrat bold runs ~0.62em a character; shrink the steps so the row fits.
+  let step = size * 1.15;
+  if (width && b.steps.length) {
+    const ems = b.steps.reduce((w, s) => w + Math.max(s.value.length * 0.62, s.label.length * 0.62 * 0.6), 0);
+    step = Math.min(step, (width - padX * 2) / (ems + (b.steps.length - 1) * 1.4));
   }
   return (
     <div
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: size * 0.75,
+        gap: size * 0.55,
         background: bg,
         borderRadius: size * 0.6,
-        padding: `${size * 0.95}px ${padX}px ${size * 1.05}px`,
+        padding: `${size * 0.9}px ${padX}px ${size * 1}px`,
+        maxWidth: width,
       }}
     >
-      <div style={{ display: "flex", ...body(size * (b.rates.length || b.big ? 1 : 1.2), color, 600), lineHeight: 1.2 }}>{b.line}</div>
-      {b.big ? <div style={{ display: "flex", ...head(size * 1.9, color), letterSpacing: 0, lineHeight: 1 }}>{b.big}</div> : null}
-      {b.rates.length ? (
-        <div style={{ display: "flex", alignItems: "stretch" }}>
-          {b.rates.map((r, i) => (
+      <div style={{ display: "flex", ...label(size * 0.72, dim, 900) }}>{b.title}</div>
+      {b.big ? <div style={{ display: "flex", ...head(size * 1.7, color), letterSpacing: 0, lineHeight: 1 }}>{b.big}</div> : null}
+      <div style={{ display: "flex", ...body(size, color, b.big ? 500 : 600), lineHeight: 1.3 }}>{b.line}</div>
+      {b.steps.length ? (
+        <div style={{ display: "flex", marginTop: size * 0.25 }}>
+          {b.steps.map((s, i) => (
             <div
-              key={r.label}
+              key={s.label}
               style={{
                 display: "flex",
                 flexDirection: "column",
-                gap: size * 0.35,
-                paddingLeft: i ? num * 0.55 : 0,
-                paddingRight: i < b.rates.length - 1 ? num * 0.55 : 0,
+                gap: step * 0.3,
+                paddingLeft: i ? step * 0.7 : 0,
+                paddingRight: i < b.steps.length - 1 ? step * 0.7 : 0,
                 borderLeft: i ? `${Math.max(1, size * 0.08)}px solid ${rule}` : "none",
               }}
             >
-              <div style={{ display: "flex", ...head(num, color), letterSpacing: 0, lineHeight: 1 }}>{r.value}</div>
-              <div style={{ display: "flex", ...label(size * 0.62, dim) }}>{r.label}</div>
+              <div style={{ display: "flex", ...label(step * 0.6, dim) }}>{s.label}</div>
+              <div style={{ display: "flex", ...body(step, color, 700), lineHeight: 1.1 }}>{s.value}</div>
             </div>
           ))}
         </div>
