@@ -319,59 +319,23 @@ function openHousePill(d: RenderData, size: number) {
 
 /**
  * What the seller's incentive does for the buyer, when the agent has added
- * one, explained in plain words (see buyerBenefit): a small title naming the
- * incentive, one sentence on what it does, then for temporary buydowns a row
- * of steps ("Year 1 / 2% lower rate" ... "Years 3–30 / Your full rate").
- * `size` is the sentence size; `width` caps the box so long ones (3-2-1)
- * shrink to fit instead of wrapping.
+ * one (see buyerBenefit): a short headline in the graphic's own Archivo caps
+ * and one plain-words line under it, set off by a thin bar. No box (Colin
+ * found boxed text unprofessional). `size` is the headline size; `color` the
+ * text, `bar` the rule's colour.
  */
-function creditPill(d: RenderData, size: number, bg = d.accent, color = d.onAccent, width?: number) {
+function creditPill(d: RenderData, size: number, color: string, bar = d.accent) {
   const b = buyerBenefit(d.listing, d.lo);
   if (!b) return null;
-  const dim = color === "#fff" ? "rgba(255,255,255,0.7)" : "rgba(10,10,10,0.6)";
-  const rule = color === "#fff" ? "rgba(255,255,255,0.25)" : "rgba(10,10,10,0.15)";
-  const padX = size * 1.2;
-  // Montserrat bold runs ~0.62em a character; shrink the steps so the row fits.
-  let step = size * 1.15;
-  if (width && b.steps.length) {
-    const ems = b.steps.reduce((w, s) => w + Math.max(s.value.length * 0.62, s.label.length * 0.62 * 0.6), 0);
-    step = Math.min(step, (width - padX * 2) / (ems + (b.steps.length - 1) * 1.4));
-  }
+  // White text sits on a photo: a soft shadow keeps it readable on bright ones.
+  const shadow = color === "#fff" ? { textShadow: "0 2px 14px rgba(0,0,0,0.6), 0 1px 3px rgba(0,0,0,0.5)" } : {};
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: size * 0.55,
-        background: bg,
-        borderRadius: size * 0.6,
-        padding: `${size * 0.9}px ${padX}px ${size * 1}px`,
-        maxWidth: width,
-      }}
-    >
-      <div style={{ display: "flex", ...label(size * 0.72, dim, 900) }}>{b.title}</div>
-      {b.big ? <div style={{ display: "flex", ...head(size * 1.7, color), letterSpacing: 0, lineHeight: 1 }}>{b.big}</div> : null}
-      <div style={{ display: "flex", ...body(size, color, b.big ? 500 : 600), lineHeight: 1.3 }}>{b.line}</div>
-      {b.steps.length ? (
-        <div style={{ display: "flex", marginTop: size * 0.25 }}>
-          {b.steps.map((s, i) => (
-            <div
-              key={s.label}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: step * 0.3,
-                paddingLeft: i ? step * 0.7 : 0,
-                paddingRight: i < b.steps.length - 1 ? step * 0.7 : 0,
-                borderLeft: i ? `${Math.max(1, size * 0.08)}px solid ${rule}` : "none",
-              }}
-            >
-              <div style={{ display: "flex", ...label(step * 0.6, dim) }}>{s.label}</div>
-              <div style={{ display: "flex", ...body(step, color, 700), lineHeight: 1.1 }}>{s.value}</div>
-            </div>
-          ))}
-        </div>
-      ) : null}
+    <div style={{ display: "flex", gap: size * 0.55, ...shadow }}>
+      <div style={{ display: "flex", width: Math.max(3, size * 0.14), background: bar }} />
+      <div style={{ display: "flex", flexDirection: "column", gap: size * 0.3 }}>
+        <div style={{ display: "flex", ...head(size, color), lineHeight: 1 }}>{b.big.toUpperCase()}</div>
+        <div style={{ display: "flex", ...body(size * 0.52, color, 600), lineHeight: 1.25 }}>{b.line}</div>
+      </div>
     </div>
   );
 }
@@ -403,10 +367,10 @@ export function SquarePost(d: RenderData) {
           <Headline l={l} width={760} max={150} color="#fff" />
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
             {openHousePill(d, 20)}
-            {creditPill(d, 20, "#fff", INK, 968)}
           </div>
         </div>
         <div style={{ position: "absolute", left: 56, right: 56, bottom: 44, display: "flex", flexDirection: "column", gap: 12 }}>
+          {activeConcession(l) ? <div style={{ display: "flex", marginBottom: 22 }}>{creditPill(d, 40, "#fff")}</div> : null}
           <div style={{ display: "flex", alignItems: "baseline", gap: 20 }}>
             <div style={{ display: "flex", ...head(88, "#fff") }}>{formatPrice(l.price)}</div>
             {pay ? <div style={{ display: "flex", ...label(20, "rgba(255,255,255,0.85)") }}>{pay}</div> : null}
@@ -460,7 +424,7 @@ export function StoryPost(d: RenderData) {
         <StatsInline l={l} size={38} color={INK} dim={MUTED} />
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
           {openHousePill(d, 22)}
-          {creditPill(d, 22, PAPER, INK, 952)}
+          {creditPill(d, 44, INK)}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 20, marginTop: "auto" }}>
           <div style={{ display: "flex", height: 2, background: LINE }} />
@@ -490,7 +454,7 @@ export function LandscapePost(d: RenderData) {
         <div style={{ display: "flex", ...label(17, INK, 900) }}>{streetLine(l)}</div>
         <div style={{ display: "flex", ...label(14, MUTED) }}>{cityLine(l)}</div>
         <StatsInline l={l} size={26} color={INK} dim={MUTED} />
-        {activeConcession(l) ? <div style={{ display: "flex" }}>{creditPill(d, 14, PAPER, INK, 452)}</div> : null}
+        {activeConcession(l) ? <div style={{ display: "flex" }}>{creditPill(d, 26, INK)}</div> : null}
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: "auto" }}>
           <div style={{ display: "flex", gap: 22 }}>
             <Person
@@ -532,7 +496,13 @@ export function DetailsPost(d: RenderData) {
       <div style={{ display: "flex", position: "relative", height: 730 }}>
         <Photo src={p[0]} style={{ ...fill, width: "100%", height: "100%" }} />
         <div
-          style={{ ...fill, display: "flex", backgroundImage: "linear-gradient(180deg, rgba(10,10,10,0.55) 0%, rgba(10,10,10,0) 30%)" }}
+          style={{
+            ...fill,
+            display: "flex",
+            backgroundImage: activeConcession(l)
+              ? "linear-gradient(180deg, rgba(10,10,10,0.55) 0%, rgba(10,10,10,0) 30%, rgba(10,10,10,0) 55%, rgba(10,10,10,0.8) 100%)"
+              : "linear-gradient(180deg, rgba(10,10,10,0.55) 0%, rgba(10,10,10,0) 30%)",
+          }}
         />
         <div style={{ position: "absolute", top: 44, left: 56, right: 56, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", gap: 12 }}>
@@ -540,7 +510,7 @@ export function DetailsPost(d: RenderData) {
           </div>
           <div style={{ display: "flex", ...label(20, "#fff") }}>{`${l.city}, ${l.state}`}</div>
         </div>
-        <div style={{ position: "absolute", left: 56, bottom: 36, display: "flex" }}>{creditPill(d, 20, d.accent, d.onAccent, 968)}</div>
+        <div style={{ position: "absolute", left: 56, bottom: 36, display: "flex" }}>{creditPill(d, 40, "#fff")}</div>
       </div>
       <div style={{ display: "flex", gap: 6, height: 200, paddingTop: 6 }}>
         {strip.map((src, i) => (
@@ -638,7 +608,7 @@ export function Flyer(d: RenderData) {
               </div>
             ))}
           </div>
-          {activeConcession(l) ? <div style={{ display: "flex", marginTop: "auto" }}>{creditPill(d, 16, PAPER, INK, 740)}</div> : null}
+          {activeConcession(l) ? <div style={{ display: "flex", marginTop: "auto" }}>{creditPill(d, 30, INK)}</div> : null}
         </div>
         <div
           style={{

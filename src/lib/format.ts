@@ -135,59 +135,44 @@ export function paymentInfo(l: Listing, lo: LoanOfficer) {
   };
 }
 
-/** One step of a temporary buydown on the graphics: "Year 1" over "2% lower rate". */
-export type BenefitStep = { label: string; value: string };
-
 /**
- * What the seller's incentive does for the buyer, for the graphics. Buyers
- * don't know what a "2-1 buydown" is, so it's explained in plain words, with
- * no rates (Colin, 2026-12-10):
+ * What the seller's incentive does for the buyer, for the graphics: a short
+ * headline and one plain-words line, no rates (Colin, 2026-12-10, after
+ * passing on rate boxes):
  *
- *   SELLER-PAID 2-1 BUYDOWN
- *   The seller pays to lower your rate for the first 2 years, so your payment starts lower.
- *   YEAR 1          YEAR 2          YEARS 3–30
- *   2% lower rate   1% lower rate   Your full rate
+ *   LOWER RATE FOR 2 YEARS
+ *   Seller-paid 2-1 buydown: 2% off year 1, 1% off year 2
  *
- * Showing no actual rate keeps the box clear of Reg Z's rate trigger (a
- * stated rate needs every step rate and the APR beside it, equally
- * prominent). The disclaimer still spells out the buydown. `big` is a single
- * headline for the other incentives (closing costs, permanent buydown savings).
+ * No rate is stated, so Reg Z's rate trigger (every step rate plus the APR,
+ * equally prominent) doesn't apply; the disclaimer still spells it out.
  */
-export function buyerBenefit(
-  l: Listing,
-  lo: LoanOfficer,
-): { title: string; line: string; big: string | null; steps: BenefitStep[] } | null {
+export function buyerBenefit(l: Listing, lo: LoanOfficer): { big: string; line: string } | null {
   const c = activeConcession(l);
   if (!c) return null;
-  const line = concessionBenefit(c);
   if (c.type === "closing-costs")
     return {
-      title: tr("Seller-paid closing costs", "Gastos de cierre pagados por el vendedor"),
-      big: tr(`${formatPrice(c.amount)} toward closing costs`, `${formatPrice(c.amount)} para gastos de cierre`),
-      line,
-      steps: [],
+      big: tr(`${formatPrice(c.amount)} toward closing`, `${formatPrice(c.amount)} para el cierre`),
+      line: concessionBenefit(c),
     };
   if (c.type === "permanent") {
-    const none = { title: tr("Seller-paid rate buydown", "Reducción de tasa pagada por el vendedor"), line, big: null, steps: [] };
+    const big = tr("Seller-paid rate buydown", "Tasa reducida por el vendedor");
     const pay = paymentInfo(l, lo);
-    if (!pay || pay.termYears !== 30) return none;
-    // paymentInfo already shows the bought-down payment; show what it saves.
-    const before = principalAndInterest(pay.loanAmount, (l.financing?.ratePct ?? lo.payment?.ratePct)!);
-    const saved = before - pay.monthly;
-    return { ...none, big: saved >= 1 ? tr(`Save ${formatPrice(Math.round(saved))}/mo*`, `Ahorre ${formatPrice(Math.round(saved))}/mes*`) : null };
+    if (pay && pay.termYears === 30) {
+      // paymentInfo already shows the bought-down payment; show what it saves.
+      const saved = principalAndInterest(pay.loanAmount, (l.financing?.ratePct ?? lo.payment?.ratePct)!) - pay.monthly;
+      if (saved >= 1)
+        return {
+          big,
+          line: tr(`Save ${formatPrice(Math.round(saved))}/mo* for the life of the loan`, `Ahorre ${formatPrice(Math.round(saved))}/mes* durante todo el préstamo`),
+        };
+    }
+    return { big, line: concessionBenefit(c) };
   }
   const cuts = BUYDOWNS[c.type].steps ?? [];
-  const steps: BenefitStep[] = cuts.map((cut, i) => ({
-    label: tr(`Year ${i + 1}`, `Año ${i + 1}`),
-    value: tr(`${cut}% lower rate`, `Tasa ${cut}% más baja`),
-  }));
-  steps.push({ label: tr(`Years ${cuts.length + 1}–30`, `Años ${cuts.length + 1}–30`), value: tr("Your full rate", "Su tasa completa") });
-  return {
-    title: tr(`Seller-paid ${c.type} buydown`, `Reducción de tasa ${c.type} pagada por el vendedor`),
-    line: tr(`${line}, so your payment starts lower.`, `${line}, así su pago empieza más bajo.`),
-    big: null,
-    steps,
-  };
+  const n = cuts.length;
+  const big = n === 1 ? tr("Lower rate for year 1", "Tasa más baja el primer año") : tr(`Lower rate for ${n} years`, `Tasa más baja por ${n} años`);
+  const off = cuts.map((cut, i) => tr(`${cut}% off year ${i + 1}`, `${cut}% menos el año ${i + 1}`)).join(", ");
+  return { big, line: tr(`Seller-paid ${c.type} buydown: ${off}`, `Reducción ${c.type} pagada por el vendedor: ${off}`) };
 }
 
 export function complianceLine(lo: LoanOfficer): string {
