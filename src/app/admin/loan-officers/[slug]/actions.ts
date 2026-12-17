@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { siteUrl } from "@/lib/site";
 import { runDetection } from "@/lib/detect/run";
-import { sendDigests } from "@/lib/digest";
+import { resendLatestDigest, sendDigests } from "@/lib/digest";
 import { mailConfigured } from "@/lib/mail";
 import { loanOfficers } from "@/lib/store";
 
@@ -45,6 +45,26 @@ export async function sendLoEmailAction(slug: string) {
       : `Nothing sent: no kits with photos are waiting for ${lo.name}.${errors.length ? ` ${errors.join(" ")}` : ""}`;
   } catch (err) {
     msg = `Sending failed: ${(err as Error).message}`;
+  }
+  back(slug, msg);
+}
+
+/** Sends this loan officer's most recent kit email again, rebuilt with the current wording. */
+export async function resendLoEmailAction(slug: string) {
+  let msg: string;
+  try {
+    const lo = await loanOfficers.get(slug);
+    if (!lo) throw new Error("That loan officer wasn't found.");
+    if (!lo.email) throw new Error(`${lo.name} has no email address.`);
+    if (!mailConfigured()) throw new Error("Email isn't set up.");
+    const { sent, kits, errors } = await resendLatestDigest(await siteUrl(), slug);
+    msg = sent
+      ? `Resent ${lo.name}'s latest email (${kits} kit${kits === 1 ? "" : "s"}).${errors.length ? ` ${errors.join(" ")}` : ""}`
+      : errors.length
+        ? `Resend failed: ${errors.join(" ")}`
+        : `Nothing resent: ${lo.name} hasn't been emailed any kits yet.`;
+  } catch (err) {
+    msg = `Resend failed: ${(err as Error).message}`;
   }
   back(slug, msg);
 }

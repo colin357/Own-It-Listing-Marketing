@@ -395,3 +395,52 @@ export async function sendDigests(origin: string, loSlug?: string): Promise<{ se
   }
   return { sent, errors };
 }
+
+/** Kits emailed within this long of the newest one count as the same send (one run can send two emails). */
+const SAME_SEND_MS = 15 * 60 * 1000;
+
+/**
+ * The kits in this loan officer's most recent kit email, still with photos,
+ * for admin "Resend latest email". Null when they've never been emailed a kit.
+ */
+export async function latestSentKits(loSlug: string): Promise<{ sentAt: string; listings: Listing[] } | null> {
+  const sent = (await detections.list()).filter(
+    (d) => d.status === "created" && d.listingSlug && d.emailedAt && !d.duplicateOf && d.loanOfficerSlug === loSlug,
+  );
+  if (!sent.length) return null;
+  const sentAt = sent.map((d) => d.emailedAt!).sort().at(-1)!;
+  const cutoff = Date.parse(sentAt) - SAME_SEND_MS;
+  const batch = sent.filter((d) => Date.parse(d.emailedAt!) >= cutoff);
+  const found: Listing[] = [];
+  for (const d of batch) {
+    const l = await listings.get(d.listingSlug!);
+    if (l && l.loanOfficerSlug === loSlug && l.photos.length) found.push(l);
+  }
+  return found.length ? { sentAt, listings: found } : null;
+}
+
+/**
+ * Sends this loan officer's most recent kit email again, rebuilt with today's
+ * wording and buttons. Kits stay marked as emailed, so nothing else changes.
+ */
+export async function resendLatestDigest(
+  origin: string,
+  loSlug: string,
+): Promise<{ sent: number; kits: number; sentAt?: string; errors: string[] }> {
+  const lo = await loanOfficers.get(loSlug);
+  if (!lo?.email || !mailConfigured()) return { sent: 0, kits: 0, errors: [] };
+  const latest = await latestSentKits(loSlug);
+  if (!latest) return { sent: 0, kits: 0, errors: [] };
+  const errors: string[] = [];
+  let sent = 0;
+  // Same split as the 7 AM email: new listings and 90-day homes go out separately.
+  for (const part of [latest.listings.filter((l) => !isNinetyDayKit(l)), latest.listings.filter(isNinetyDayKit)]) {
+    if (!part.length) continue;
+    const ordered = groupByAgent(part).flat();
+    const { subject, html } = renderDigest(lo, ordered, origin);
+    const failed = await sendMail([{ to: [lo.email], cc: lo.ccEmails, subject, html }]);
+    if (failed.length) errors.push(...failed);
+    else sent++;
+  }
+  return { sent, kits: latest.listings.length, sentAt: latest.sentAt, errors };
+}
