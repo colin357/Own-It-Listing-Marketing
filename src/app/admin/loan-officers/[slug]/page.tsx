@@ -7,8 +7,8 @@ import { buildPath } from "@/lib/loLinks";
 import { siteUrl } from "@/lib/site";
 import { CopyButton } from "@/components/CopyButton";
 import { PendingButton } from "@/components/admin/PendingButton";
-import { pendingDigests } from "@/lib/digest";
-import { runLoPullAction, sendLoEmailAction } from "./actions";
+import { latestSentKits, pendingDigests } from "@/lib/digest";
+import { resendLoEmailAction, runLoPullAction, sendLoEmailAction } from "./actions";
 
 // "Run pull" can take a few minutes (feed, kits, then photos).
 export const maxDuration = 300;
@@ -24,6 +24,7 @@ export default async function EditLoanOfficerPage({ params, searchParams }: Page
   const buildUrl = build ? `${origin}${build}` : null;
   const pending = await pendingDigests(origin).catch(() => null);
   const ready = pending?.digests.filter((d) => d.lo.slug === slug).reduce((n, d) => n + d.kits.length, 0) ?? 0;
+  const latest = await latestSentKits(slug).catch(() => null);
   const waiting = pending?.noPhotos.filter((k) => k.listing.loanOfficerSlug === slug).length ?? 0;
   return (
     <>
@@ -61,7 +62,19 @@ export default async function EditLoanOfficerPage({ params, searchParams }: Page
               Send email now
             </PendingButton>
           </form>
+          <form action={resendLoEmailAction.bind(null, slug)}>
+            <PendingButton className="btn btn-small btn-ghost" pendingText="Resending…" disabled={!latest || !lo.email}>
+              Resend latest email
+            </PendingButton>
+          </form>
         </div>
+        {latest ? (
+          <p className="small muted">
+            Latest email: {latest.listings.length} kit{latest.listings.length === 1 ? "" : "s"}, sent{" "}
+            {new Date(latest.sentAt).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })}{" "}
+            ET. Resend rebuilds it with the current wording and sends it to {lo.name} again.
+          </p>
+        ) : null}
         {!lo.email ? <p className="small muted">Add an email address below to send kit emails.</p> : null}
       </div>
       <LoanOfficerForm slug={slug} initial={loanOfficerToValues(lo)} />
