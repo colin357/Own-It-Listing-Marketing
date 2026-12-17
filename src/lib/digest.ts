@@ -41,9 +41,7 @@ function ninetyDayTag(l: Listing): string {
 
 function agentMessage(l: Listing, kitUrl: string): string {
   const who = firstName(l.agent.name);
-  if (isNinetyDayKit(l))
-    return `Hi${who ? ` ${who}` : ""}, I put together a free marketing kit to give ${streetLine(l)} a fresh push: social posts, flyers, captions and emails, all ready to download. ${kitUrl}`;
-  return `Hi${who ? ` ${who}` : ""}, congrats on ${streetLine(l)}! I put together a free marketing kit for it: social posts, flyers, captions and emails, all ready to download. ${kitUrl}`;
+  return `Hi${who ? ` ${who}` : ""}, I put together a marketing kit for your listing at ${streetLine(l)}. Take a look! ${kitUrl}`;
 }
 
 /**
@@ -165,8 +163,7 @@ export function kitCard(l: Listing, lo: LoanOfficer, origin: string): string {
 
 function groupAgentMessage(ls: Listing[], origin: string): string {
   const who = firstName(ls[0].agent.name);
-  const opener = ls.some(isNinetyDayKit) ? "" : " congrats on your new listings!";
-  return `Hi${who ? ` ${who}` : ""},${opener} I put together a free marketing kit for each one: social posts, flyers, captions and emails, all ready to download.\n${ls
+  return `Hi${who ? ` ${who}` : ""}, I put together a marketing kit for each one of your listings. Take a look!\n${ls
     .map((l) => `${streetLine(l)}: ${origin}/l/${l.slug}`)
     .join("\n")}`;
 }
